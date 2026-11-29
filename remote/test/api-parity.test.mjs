@@ -217,9 +217,9 @@ test("what each first-class tool sends is accepted by its route", { skip }, () =
 
   // query: every mode, with every parameter that mode takes.
   const modes = [
-    { route: "/search", args: { fields: ["a"], filters: [{ field: "a", op: "eq", value: 1 }], date: "2024-01-02", sort_by: "a", sort_direction: "asc", limit: 5, offset: 5, timeframe: "daily", member_of: "sp500", held_by: "SPY", tickers: ["AAPL"], asset_class: "stock" } },
+    { route: "/search", args: { fields: ["a"], filters: [{ field: "a", op: "eq", value: 1 }], date: "2024-01-02", sort_by: "a", sort_direction: "asc", limit: 5, offset: 5, timeframe: "daily", member_of: "sp500", held_by: "SPY", tickers: ["AAPL"], asset_class: "stock", adjustment: "raw" } },
     { route: "/search", args: { fields: ["a"], filters: [{ field: "market_regime_zone", op: "eq", value: "x" }], start: "2024-01-02", end: "2024-02-02", sort_by: "a", sort_direction: "asc", limit: 5, offset: 5, timeframe: "daily", member_of: "sp500", held_by: "SPY" } },
-    { route: "/universe", args: { fields: ["a"], date: "2024-01-02", timeframe: "daily", asset_class: "stock", member_of: "sp500", held_by: "SPY" } },
+    { route: "/universe", args: { fields: ["a"], date: "2024-01-02", timeframe: "daily", asset_class: "stock", member_of: "sp500", held_by: "SPY", adjustment: "raw" } },
     { route: "/history", args: { fields: ["a"], tickers: ["AAPL"], start: "2020-01-02", end: "2024-01-02", timeframe: "weekly", asset_class: "stock", member_of: "sp500", held_by: "SPY", ohlcv: true, adjustment: "raw", limit: 10, page_token: "t", dry_run: true } },
   ];
   const covered = new Set();

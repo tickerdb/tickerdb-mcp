@@ -82,7 +82,7 @@ Where the tables live:
 
 ### Plans
 
-Every plan has every tool, field and timeframe except the [trading model data](#trading-models), which needs Pro or Commercial. Plans differ by credits and by how far back they read: Free reads the last 30 days (250 credits a month), Plus the last 3 years, Pro and Commercial everything from 2019. See [pricing](https://tickerdb.com/pricing).
+Every plan has every tool, field and timeframe except the [trading model data](#trading-models), which needs Pro or Commercial. Plans differ by credits and by how far back they read: Free reads the last 30 days (250 credits a month), Plus the last 5 years, Pro and Commercial everything from 2019. See [pricing](https://tickerdb.com/pricing).
 
 ## Trading models
 

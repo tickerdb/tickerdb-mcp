@@ -161,7 +161,7 @@ export const QUERY_OP: Op = {
         if (limit !== undefined && Number(limit) > SEARCH_MAX_LIMIT) throw new Error(`limit is at most ${SEARCH_MAX_LIMIT} per page on /v1/search; use fetch_all with store_as for more.`);
         return {
           op: searchOp(),
-          args: { filters: all, fields, sort_by, sort_direction, timeframe, start, end, limit, offset, member_of, held_by },
+          args: { filters: all, fields, sort_by, sort_direction, timeframe, start, end, limit, offset, member_of, held_by, adjustment },
         };
       }
       if (offset !== undefined) throw new Error("offset pages one-date screens. A range pages with page_token (or fetch_all).");
@@ -176,7 +176,8 @@ export const QUERY_OP: Op = {
     }
 
     // ---- One date (or latest) ----
-    if (ohlcv || adjustment) throw new Error("ohlcv/adjustment apply to ranges; for one ticker's candles use get_ohlcv.");
+    if (ohlcv) throw new Error("ohlcv applies to ranges; for one ticker's candles use get_ohlcv.");
+    if (adjustment === "split_dividend") throw new Error("One date takes adjustment split or raw (the price fields' basis); split_dividend is for ranges and get_ohlcv.");
     if (page_token || dry_run) throw new Error("page_token and dry_run apply to ranges (start and end).");
     const useSearch = filters.length > 0 || limit !== undefined || offset !== undefined || sort_by !== undefined || Boolean(tickers?.length);
     if (useSearch) {
@@ -189,13 +190,13 @@ export const QUERY_OP: Op = {
       const lim = limit ?? (tickers?.length ? Math.min(SEARCH_MAX_LIMIT, tickers.length) : undefined);
       return {
         op: searchOp(),
-        args: { filters: all, fields, sort_by, sort_direction, timeframe, date, limit: lim, offset, member_of, held_by },
+        args: { filters: all, fields, sort_by, sort_direction, timeframe, date, limit: lim, offset, member_of, held_by, adjustment },
       };
     }
     if (!fields?.length) throw new Error("Every asset on one date needs fields (max 30). Or add filters or a limit.");
     return {
       op: { ...OPS.get_universe, name: "query", route: "/v1/universe" },
-      args: { fields, date, timeframe, asset_class, member_of, held_by },
+      args: { fields, date, timeframe, asset_class, member_of, held_by, adjustment },
     };
   },
 };

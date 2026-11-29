@@ -85,6 +85,7 @@ export const OPS: Record<string, Op> = {
       offset: { type: "integer" },
       member_of: { type: "string" },
       held_by: { type: "string" },
+      adjustment: { type: "split|raw", desc: "split (default): price fields (trend_ma*_price, support/resistance_level_price) split-adjusted to today, as get_summary; raw: as quoted on each row date. Filters and sorts compare on the same basis" },
     },
     request: (a) => ({
       path: "/search",
@@ -101,6 +102,7 @@ export const OPS: Record<string, Op> = {
         offset: str(a.offset),
         member_of: str(a.member_of),
         held_by: str(a.held_by),
+        adjustment: str(a.adjustment),
       },
     }),
   },
@@ -143,6 +145,7 @@ export const OPS: Record<string, Op> = {
       asset_class: { type: "stock|etf|crypto" },
       member_of: { type: "string" },
       held_by: { type: "string" },
+      adjustment: { type: "split|raw", desc: "split (default): price fields split-adjusted to today, as get_summary; raw: as quoted on the date" },
     },
     request: (a) => ({
       path: "/universe",
@@ -153,6 +156,7 @@ export const OPS: Record<string, Op> = {
         asset_class: str(a.asset_class),
         member_of: str(a.member_of),
         held_by: str(a.held_by),
+        adjustment: str(a.adjustment),
       },
     }),
   },
