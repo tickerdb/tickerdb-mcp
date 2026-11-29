@@ -142,7 +142,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       page_token: z.string().optional().describe("Range: a token from page_tokens or next_page_token (same params)."),
       dry_run: z.boolean().optional().describe("Range without a market_/macro_ filter: returns what it would cost in credits. No data, no charge."),
       ohlcv: z.boolean().optional().describe("Range only: add ohlcv_open/high/low/close/volume."),
-      adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("With ohlcv: split (default), split_dividend (total return) or raw (as traded)."),
+      adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("Price basis of the bars (ohlcv) and of the price fields (trend_ma*_price, support/resistance_level_price): split (default, adjusted for every split up to today), raw (as quoted on each row date) or, on a range, split_dividend (total return). One date takes split or raw, and filters compare on that basis."),
       ...storeParams,
       ...fetchAll,
     },
