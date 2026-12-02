@@ -463,7 +463,7 @@ export const OPS: Record<string, Op> = {
   get_sectors: {
     name: "get_sectors",
     apiRoute: "/sectors",
-    purpose: "Every US stock sector on one date, point in time: its trend, breadth, valuation against its own history and against the market, growth, margins and ranks (sector_* fields), and for any stock field you name how the sector's stocks spread across it (a band: stocks per value with share, entered and left; a number: median, p25, p75). Use it to find which sectors are cheap, stretched, leading or weakening without reading every stock. changes=true returns only sectors where a sector band changed.",
+    purpose: "Every US stock sector on one date, point in time: its trend, breadth, valuation against its own history and against the market, growth, margins, price returns and relative strength against all stocks, rotation state, stocks near 52-week highs and lows, and ranks (sector_* fields), and for any stock field you name how the sector's stocks spread across it (a band: stocks per value with share, entered and left; a number: median, p25, p75). Use it to find which sectors are cheap, stretched, leading or weakening without reading every stock. changes=true returns only sectors where a sector band changed.",
     params: {
       fields: { type: "string[]", desc: "sector fields (get_schema level=sector), or up to 25 stock fields to roll up, e.g. momentum_rsi_zone; default every sector field" },
       filters: { type: "json", desc: "array of {field, op, value} on sector fields, up to 10" },
