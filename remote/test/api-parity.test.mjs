@@ -50,6 +50,7 @@ const PATH_ARGS = {
   "/models/[slug]/holdings": ["slug"],
   "/models/[slug]/trades": ["slug"],
   "/statements/[ticker]": ["ticker"],
+  "/sectors/[sector]": ["sector"],
 };
 
 function routes(dir, prefix = "") {

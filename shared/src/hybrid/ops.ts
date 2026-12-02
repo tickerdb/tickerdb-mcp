@@ -459,6 +459,51 @@ export const OPS: Record<string, Op> = {
     }),
     rows: (d) => d?.rows,
   },
+  // ---- The sector level: one row per sector and date (/v1/sectors). ----
+  get_sectors: {
+    name: "get_sectors",
+    apiRoute: "/sectors",
+    purpose: "Every US stock sector on one date, point in time: its trend, breadth, valuation against its own history and against the market, growth, margins and ranks (sector_* fields), and for any stock field you name how the sector's stocks spread across it (a band: stocks per value with share, entered and left; a number: median, p25, p75). Use it to find which sectors are cheap, stretched, leading or weakening without reading every stock. changes=true returns only sectors where a sector band changed.",
+    params: {
+      fields: { type: "string[]", desc: "sector fields (get_schema level=sector), or up to 25 stock fields to roll up, e.g. momentum_rsi_zone; default every sector field" },
+      filters: { type: "json", desc: "array of {field, op, value} on sector fields, up to 10" },
+      changes: { type: "string", desc: "true, or a list of sector bands: only sectors where one changed on the date" },
+      timeframe: { type: "daily|weekly", desc: "default daily" },
+      date: { type: "YYYY-MM-DD", desc: "the newest rows on or before it; default the latest" },
+    },
+    request: (a) => ({
+      path: "/sectors",
+      query: { fields: json(a.fields), filters: json(a.filters), changes: json(a.changes), timeframe: str(a.timeframe), date: str(a.date) },
+    }),
+    rows: (d) => d?.rows,
+  },
+  get_sector: {
+    name: "get_sector",
+    apiRoute: "/sectors/[sector]",
+    purpose: "One sector on one date or over a date range (start, end): the same fields as get_sectors, so you can follow a sector's trend, valuation or the share of its stocks that are oversold through time. sector is a slug such as technology or financial-services; all is every stock together (stock fields only).",
+    params: {
+      sector: { type: "string", required: true, desc: "slug, e.g. technology, energy, financial-services; all for every stock" },
+      fields: { type: "string[]", desc: "sector fields, or up to 25 stock fields to roll up; required for sector=all" },
+      filters: { type: "json", desc: "array of {field, op, value} on sector fields, up to 10" },
+      changes: { type: "string", desc: "true, or a list of sector bands: only dates on which one changed" },
+      timeframe: { type: "daily|weekly", desc: "default daily" },
+      date: { type: "YYYY-MM-DD" },
+      start: { type: "YYYY-MM-DD", desc: "range start, with end" },
+      end: { type: "YYYY-MM-DD" },
+      order: { type: "asc|desc", desc: "ranges; default desc" },
+      limit: { type: "integer", desc: "ranges: rows, default 100, max 2000" },
+    },
+    request: (a) => ({
+      path: `/sectors/${encodeURIComponent(lower(a.sector) ?? "")}`,
+      query: {
+        fields: json(a.fields), filters: json(a.filters), changes: json(a.changes), timeframe: str(a.timeframe),
+        date: str(a.date), start: str(a.start), end: str(a.end), order: str(a.order), limit: str(a.limit),
+      },
+    }),
+    rows: (d) => d?.rows,
+    paging: "date",
+    maxLimit: 2000,
+  },
   get_indexes: {
     name: "get_indexes",
     apiRoute: "/indexes",
