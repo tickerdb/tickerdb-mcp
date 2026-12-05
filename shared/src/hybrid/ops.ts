@@ -266,7 +266,7 @@ export const OPS: Record<string, Op> = {
   get_insiders: {
     name: "get_insiders",
     apiRoute: "/insiders",
-    purpose: "Find insiders (Form 4 officers, directors and 10% owners, 13F managers, Members of Congress) by loose name search, ticker, type, role or source; gives the slug for get_insider_trades and get_insider_holdings.",
+    purpose: "Find insiders (Form 4 officers, directors and 10% owners, 13F managers, Members of the House and Senate) by loose name search, ticker, type, role or source; gives the slug for get_insider_trades and get_insider_holdings.",
     params: {
       q: { type: "string", desc: "name, e.g. jeff bezos" },
       ticker: { type: "string" },
@@ -289,7 +289,7 @@ export const OPS: Record<string, Op> = {
   get_insider_trades: {
     name: "get_insider_trades",
     apiRoute: "/insiders/trades",
-    purpose: "One insider's disclosed trades (Form 4, Congress) by disclosure time. Backtests act at disclosed_at, never trade_date; open_market_only drops grants/exercises/gifts.",
+    purpose: "One insider's disclosed trades (Form 4; Congress: House and Senate) by disclosure time. Backtests act at disclosed_at, never trade_date; open_market_only drops grants/exercises/gifts. Congress amounts are dollar ranges; parse_flags says how a line was read.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       start: { type: "YYYY-MM-DD" },
@@ -326,7 +326,7 @@ export const OPS: Record<string, Op> = {
   get_insider_holdings: {
     name: "get_insider_holdings",
     apiRoute: "/insiders/holdings",
-    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed, an amendment read per position; none once the manager stopped reporting (ended, last_period_of_report). Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: the last annual report's rows beside what trades since then imply; the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
+    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed, an amendment read per position; none once the manager stopped reporting (ended, last_period_of_report). Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: a House Member's last annual report's rows beside what trades since then imply (Senators: trades only); the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       date: { type: "YYYY-MM-DD" },
