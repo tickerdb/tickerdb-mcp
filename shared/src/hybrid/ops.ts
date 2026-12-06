@@ -85,6 +85,7 @@ export const OPS: Record<string, Op> = {
       offset: { type: "integer" },
       member_of: { type: "string" },
       held_by: { type: "string" },
+      adjustment: { type: "split|raw", desc: "split (default): price fields (trend_ma*_price, support/resistance_level_price) split-adjusted to today, as get_summary; raw: as quoted on each row date. Filters and sorts compare on the same basis" },
     },
     request: (a) => ({
       path: "/search",
@@ -101,6 +102,7 @@ export const OPS: Record<string, Op> = {
         offset: str(a.offset),
         member_of: str(a.member_of),
         held_by: str(a.held_by),
+        adjustment: str(a.adjustment),
       },
     }),
   },
@@ -143,6 +145,7 @@ export const OPS: Record<string, Op> = {
       asset_class: { type: "stock|etf|crypto" },
       member_of: { type: "string" },
       held_by: { type: "string" },
+      adjustment: { type: "split|raw", desc: "split (default): price fields split-adjusted to today, as get_summary; raw: as quoted on the date" },
     },
     request: (a) => ({
       path: "/universe",
@@ -153,6 +156,7 @@ export const OPS: Record<string, Op> = {
         asset_class: str(a.asset_class),
         member_of: str(a.member_of),
         held_by: str(a.held_by),
+        adjustment: str(a.adjustment),
       },
     }),
   },
@@ -200,7 +204,7 @@ export const OPS: Record<string, Op> = {
   get_diff: {
     name: "get_diff",
     apiRoute: "/diff",
-    purpose: "What changed (band changes) for up to 50 tickers: the newest date (day-over-day or week-over-week), or between two dates with start/end (each ticker's last row on or before each date, with transitions in between); one row per ticker and changed field.",
+    purpose: "What changed (band changes) for up to 50 tickers: the newest date (day-over-day or week-over-week), or between two dates with start/end (each ticker's last row on or before each date, with transitions in between out of ticker_context.periods_between rows, the split-adjusted close on both dates, and a breakout's level_price); one row per ticker and changed field. Fields that only started or stopped having a value are in coverage_changes, not rows.",
     params: {
       tickers: { type: "string[]", required: true, desc: "up to 50" },
       timeframe: { type: "daily|weekly" },
@@ -322,7 +326,7 @@ export const OPS: Record<string, Op> = {
   get_insider_holdings: {
     name: "get_insider_holdings",
     apiRoute: "/insiders/holdings",
-    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed. Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: the last annual report's rows beside what trades since then imply; the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
+    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed, an amendment read per position; none once the manager stopped reporting (ended, last_period_of_report). Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: the last annual report's rows beside what trades since then imply; the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       date: { type: "YYYY-MM-DD" },
@@ -407,13 +411,13 @@ export const OPS: Record<string, Op> = {
   get_statements: {
     name: "get_statements",
     apiRoute: "/statements/[ticker]",
-    purpose: "One company's income statement, balance sheet and cash flow from its own SEC filings (10-Q, 10-K, 20-F), quarterly, annual or TTM, as known on any date (as_of): latest or first_reported version, every version with revisions=true. Each period has its filing, acceptance second and notes. Line names: get_schema level=statement. Signs: payments and charges are positive (capital_expenditure, share_repurchases, dividends_paid, interest_expense, ...); deferred_income_taxes, other_nonoperating_income, fx_effect_on_cash, discontinued_operations_income and income_tax_expense keep the filer's sign; change_in_receivables/_inventory/_payables keep the XBRL tag's sign (a rise is positive).",
+    purpose: "One company's income statement, balance sheet and cash flow from its own SEC filings (10-Q, 10-K, 20-F), quarterly, annual or TTM, as known on any date (as_of): latest or first_reported version, every version with revisions=true. Each period has its filing, acceptance second and notes. Pro and Commercial plans (Free and Plus: 403 tier_restricted). Line names: get_schema level=statement. Signs: payments and charges are positive (capital_expenditure, share_repurchases, dividends_paid, interest_expense, ...); deferred_income_taxes, other_nonoperating_income, fx_effect_on_cash, discontinued_operations_income and income_tax_expense keep the filer's sign; change_in_receivables/_inventory/_payables keep the XBRL tag's sign (a rise is positive).",
     params: {
       ticker: { type: "string", required: true },
       statement: { type: "string", desc: "income, balance_sheet, cash_flow (comma list); default all" },
       period: { type: "quarterly|annual|ttm", desc: "default quarterly" },
       limit: { type: "integer", desc: "periods, newest first; default 8, max 40" },
-      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone; only filings public by then count (Plus and higher)" },
+      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone; only filings public by then count (from 2019-01-01)" },
       version: { type: "latest|first_reported", desc: "default latest" },
       revisions: { type: "boolean", desc: "every version of each period" },
       lines: { type: "string", desc: "comma list of line names, e.g. revenue,net_income,free_cash_flow" },
@@ -435,13 +439,13 @@ export const OPS: Record<string, Op> = {
   get_statement_lines: {
     name: "get_statement_lines",
     apiRoute: "/statements",
-    purpose: "Chosen financial-statement lines (e.g. revenue, net_income) for up to 50 companies, one row per company and period, from their SEC filings, as known on any date (as_of). With since: what reported since a time (new filings, amendments, restatements), oldest first, paged with next_since.",
+    purpose: "Chosen financial-statement lines (e.g. revenue, net_income) for up to 50 companies, one row per company and period, from their SEC filings, as known on any date (as_of). With since: what reported since a time (new filings, amendments, restatements), oldest first, paged with next_since. Pro and Commercial plans (Free and Plus: 403 tier_restricted).",
     params: {
       tickers: { type: "string[]", desc: "up to 50; required unless since" },
       lines: { type: "string[]", desc: "up to 30 line names (get_schema level=statement); required unless since" },
       period: { type: "quarterly|annual|ttm", desc: "default quarterly" },
-      limit: { type: "integer", desc: "periods per company (default 8, max 40); with since: rows (default 100, max 1000)" },
-      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone (Plus and higher)" },
+      limit: { type: "integer", desc: "periods per company (default 8, max 40); with since: rows (default 100; max 1000 with lines, max 250 without lines, which returns every line)" },
+      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone (from 2019-01-01)" },
       version: { type: "latest|first_reported", desc: "default latest" },
       since: { type: "string", desc: "timestamp (exclusive): every version public after it, oldest first, with public_at and available_at; pass next_since back to page or poll" },
       share_basis: { type: "as_filed|as_of", desc: "as_of: per-share values and share counts restated for splits up to as_of" },

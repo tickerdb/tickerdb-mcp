@@ -481,7 +481,8 @@ test("query: fetch_all on a one-date screen pages /v1/search by offset", async (
   const before = requests.length;
   const { json } = await call("query", { filters: [{ field: "market_cap_usd", op: "gt", value: 0 }], store_as: "screen", fetch_all: true });
   assert.equal(json.row_count, 1200);
-  assert.deepEqual(requests.slice(before).map((r) => r.query.offset), [undefined, "500", "1000"]);
+  // Pages of SEARCH_MAX_LIMIT (250) rows.
+  assert.deepEqual(requests.slice(before).map((r) => r.query.offset), [undefined, "250", "500", "750", "1000"]);
 });
 
 test("query: a range -> /v1/history, fetch_all follows page_tokens and next_page_token", async () => {
