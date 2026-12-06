@@ -275,7 +275,10 @@ test("earnings releases and company guidance run through call_tool with the rout
   const found = (await call("search_tools", { query: "guidance" })).text;
   assert.match(found, /^get_guidance:/m);
   assert.match(found, /tickers\*: string\[\]/);
-  assert.match((await call("search_tools", { query: "adjusted earnings" })).text, /^get_earnings:/m);
+  assert.match(found, /^get_guidance:.*Pro and Commercial plans \(Free and Plus: 403 tier_restricted\)/m);
+  const earnings = (await call("search_tools", { query: "adjusted earnings" })).text;
+  assert.match(earnings, /^get_earnings:.*Pro and Commercial plans/m);
+  assert.doesNotMatch(found + earnings, /Plus and higher/);
 
   await call("call_tool", { name: "get_earnings", params: { tickers: ["aapl", "msft"], limit: 4, metrics: ["revenue", "eps_diluted"], reconciliation: true } });
   assert.deepEqual(requests.at(-1).path, "/v1/earnings");
