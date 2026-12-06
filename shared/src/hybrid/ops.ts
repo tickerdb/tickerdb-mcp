@@ -326,7 +326,7 @@ export const OPS: Record<string, Op> = {
   get_insider_holdings: {
     name: "get_insider_holdings",
     apiRoute: "/insiders/holdings",
-    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed, an amendment read per position; none once the manager stopped reporting (ended, last_period_of_report). Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: a House Member's last annual report's rows beside what trades since then imply (Senators: trades only); the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
+    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed, an amendment read per position; none once the manager stopped reporting (ended, last_period_of_report). Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: a Member's last annual report's rows (House or Senate) beside what trades since then imply; stated_held is null when the report doesn't say (the Senate's \"None (or less than $1,001)\"); the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       date: { type: "YYYY-MM-DD" },
