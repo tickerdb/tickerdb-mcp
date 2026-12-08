@@ -82,11 +82,11 @@ Where the tables live:
 
 ### Plans
 
-Every plan has every tool, field and timeframe except the [trading model data](#trading-models), which needs Pro or Commercial. Plans differ by credits and by how far back they read: Free reads the last 30 days (250 credits a month), Plus the last 5 years, Pro and Commercial everything from 2019. See [pricing](https://tickerdb.com/pricing).
+Every plan has every tool and timeframe. Pro and Commercial add financial statements, earnings, guidance, and the non-GAAP and guidance fields; on Free and Plus those return `403 tier_restricted`. Plans differ by credits and by how far back they read: Free reads the last 30 days (250 credits a month), Plus the last 5 years, Pro and Commercial everything from 2019. See [pricing](https://tickerdb.com/pricing).
 
 ## Trading models
 
-TickerDB runs trading models of its own and publishes what each holds and how it has performed (the model level, `model_*` fields). Six endpoints read that record. They need a **Pro or Commercial** plan; on Free and Plus they return `403 tier_restricted`. Run them with `call_tool`. `slug` is the model id from `get_models`, for example `garp-core-10`.
+TickerDB runs trading models of its own and publishes what each holds and how it has performed (the model level, `model_*` fields). Six endpoints read that record. They're on every plan, Free included, and every plan reads a model's whole record. Run them with `call_tool`. `slug` is the model id from `get_models`, for example `garp-core-10`.
 
 | `call_tool` name | Route | Returns |
 |---|---|---|
