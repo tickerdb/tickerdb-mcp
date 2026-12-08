@@ -65,7 +65,7 @@ Eight tools. Field lists live in `get_schema`, and the less common endpoints sit
 | `get_schema` | Looks up field names, units and band values: `search="rsi zone"`, `category=patterns`, `level=market` (or `level=model`) |
 | `query` | Any cross-section or history. One date with filters, tickers, a sort or a limit is a ranked screen (`/v1/search`). One date with only fields is every asset (`/v1/universe`). `start` and `end` is every row in the range (`/v1/history`, weekly by default past about 6 months) |
 | `get_summary` | One ticker: its latest snapshot, one date, a series, or each time a band was entered (`field`, `band`, `stats=true`) |
-| `get_market` | Market (`market_*`) and economy (`macro_*`) regime rows, one per date, and the dates a regime changed |
+| `get_market` | Market (`market_*`: regime, breadth, index futures positioning) and economy (`macro_*`) rows, one per date, and the dates a band changed |
 | `get_ohlcv` | Daily or weekly end-of-day candles |
 | `search_tools` | Finds the other endpoints and their parameters: diff (what changed for your tickers), the watchlist and what changed for it, financial statements, earnings releases (GAAP and adjusted), company guidance, insiders, insider trades and holdings, funds, fund holdings and holders, indexes, index members, TickerDB's own trading models, status, account, and the raw search and universe routes |
 | `call_tool` | Runs an endpoint found with `search_tools` |

@@ -80,7 +80,7 @@ Ten tools. Field lists live in `get_schema`, and the less common endpoints sit b
 | `get_schema` | Looks up field names, units and band values: `search="rsi zone"`, `category=patterns`, `level=market` (or `level=model`) |
 | `query` | Any cross-section or history. One date with filters, tickers, a sort or a limit is a ranked screen (`/v1/search`). One date with only fields is every asset (`/v1/universe`). `start` and `end` is every row in the range (`/v1/history`, weekly by default past about 6 months) |
 | `get_summary` | One ticker: its latest snapshot, one date, a series, or each time a band was entered (`field`, `band`, `stats=true`) |
-| `get_market` | Market (`market_*`) and economy (`macro_*`) regime rows, one per date, and the dates a regime changed |
+| `get_market` | Market (`market_*`: regime, breadth, index futures positioning) and economy (`macro_*`) rows, one per date, and the dates a band changed |
 | `get_ohlcv` | Daily or weekly end-of-day candles |
 | `add_watchlist_tickers` | Adds tickers to your watchlist (one per account, the same list as the website's Track buttons). `call_tool` with `get_watchlist_diff` then says what changed for them since your last check: score, upside and downside potential, earnings, big price moves, trend changes, RSI oversold, volume spikes, insider trades, analyst changes, serious 8-K filings and dividend cuts |
 | `remove_watchlist_tickers` | Removes tickers from your watchlist |
