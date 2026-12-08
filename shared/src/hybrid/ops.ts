@@ -521,12 +521,12 @@ export const OPS: Record<string, Op> = {
     request: (a) => ({ path: "/indexes/members", query: { index: lower(a.index), date: str(a.date) } }),
     hoist: (d) => ({ index: d?.index, date: d?.date }),
   },
-  // ---- The model level: TickerDB's own trading models (/v1/models). All six are Pro and Commercial only:
-  // the API answers 403 tier_restricted on Free and Plus. ----
+  // ---- The model level: TickerDB's own trading models (/v1/models). All six are on every plan, and every
+  // plan reads a model's whole record (2026-12-07; until then Pro and Commercial). ----
   get_models: {
     name: "get_models",
     apiRoute: "/models",
-    purpose: "TickerDB's own trading models (model level, model_* fields): each model's description, status (backtest or live), newest row and stats per segment. Backtest rows are replays; live rows were decided on the day. Not investment advice. Pro and Commercial plans.",
+    purpose: "TickerDB's own trading models (model level, model_* fields): each model's description, status (backtest or live), newest row and stats per segment. Backtest rows are replays; live rows were decided on the day. Not investment advice.",
     params: {
       asset_class: { type: "stock|crypto" },
       filters: { type: "string", desc: "JSON array of {field, op, value} on model fields, applied to each model's newest row" },
@@ -541,7 +541,7 @@ export const OPS: Record<string, Op> = {
   get_model: {
     name: "get_model",
     apiRoute: "/models/[slug]",
-    purpose: "One trading model: its rules, params and the fields it reads, the newest row with every band's change markers, and stats (backtest, live, all) with yearly returns. Pro and Commercial plans.",
+    purpose: "One trading model: its rules, params and the fields it reads, the newest row with every band's change markers, and stats (backtest, live, all) with yearly returns.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models, e.g. garp-core-10" },
     },
@@ -552,7 +552,7 @@ export const OPS: Record<string, Op> = {
   get_model_history: {
     name: "get_model_history",
     apiRoute: "/models/[slug]/history",
-    purpose: "A trading model's rows over time, one per date: equity, returns, drawdown, exposure, bands and change markers. model_segment says backtest (a replay) or live (decided on the day). Pro and Commercial plans.",
+    purpose: "A trading model's rows over time, one per date: equity, returns, drawdown, exposure, bands and change markers. model_segment says backtest (a replay) or live (decided on the day). Every plan reads the whole record.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models" },
       start: { type: "YYYY-MM-DD" },
@@ -572,7 +572,7 @@ export const OPS: Record<string, Op> = {
   get_model_holdings: {
     name: "get_model_holdings",
     apiRoute: "/models/[slug]/holdings",
-    purpose: "A trading model's book on a date (default newest): held positions plus what the decision at that close will buy (entering) or sell (exiting) at the next open, each held row with return_zone, age_zone, weight_zone and its best and worst return so far. The newest book (no date) is on every plan; a date is Pro and Commercial.",
+    purpose: "A trading model's book on a date (default newest): held positions plus what the decision at that close will buy (entering) or sell (exiting) at the next open, each held row with return_zone, age_zone, weight_zone and its best and worst return so far.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models" },
       date: { type: "YYYY-MM-DD" },
@@ -587,7 +587,7 @@ export const OPS: Record<string, Op> = {
   get_model_trades: {
     name: "get_model_trades",
     apiRoute: "/models/[slug]/trades",
-    purpose: "A trading model's trades, open and closed: entry and exit dates, prices and reasons, return after costs, plus bands per trade (exit_type, outcome_zone, path_zone, relative_zone vs the benchmark, duration_zone, entry market regime) that also work as filters. model_segment is the entry's segment (backtest or live). Pro and Commercial plans.",
+    purpose: "A trading model's trades, open and closed: entry and exit dates, prices and reasons, return after costs, plus bands per trade (exit_type, outcome_zone, path_zone, relative_zone vs the benchmark, duration_zone, entry market regime) that also work as filters. model_segment is the entry's segment (backtest or live). Every plan reads every trade.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models" },
       status: { type: "open|closed|all" },
@@ -631,7 +631,7 @@ export const OPS: Record<string, Op> = {
   get_models_holdings: {
     name: "get_models_holdings",
     apiRoute: "/models/holdings",
-    purpose: "Holdings across every trading model, each at its own newest date: which models hold a ticker, or all current holdings, filterable by position band (return_zone, weight_zone). Pro and Commercial plans.",
+    purpose: "Holdings across every trading model, each at its own newest date: which models hold a ticker, or all current holdings, filterable by position band (return_zone, weight_zone).",
     params: {
       ticker: { type: "string", desc: "only models holding it" },
       asset_class: { type: "stock|crypto" },
