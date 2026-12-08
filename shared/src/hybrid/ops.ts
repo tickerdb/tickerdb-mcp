@@ -266,7 +266,7 @@ export const OPS: Record<string, Op> = {
   get_insiders: {
     name: "get_insiders",
     apiRoute: "/insiders",
-    purpose: "Find insiders (Form 4 officers, directors and 10% owners, 13F managers, Members of Congress) by loose name search, ticker, type, role or source; gives the slug for get_insider_trades and get_insider_holdings.",
+    purpose: "Find insiders (Form 4 officers, directors and 10% owners, 13F managers, Members of the House and Senate) by loose name search, ticker, type, role or source; gives the slug for get_insider_trades and get_insider_holdings.",
     params: {
       q: { type: "string", desc: "name, e.g. jeff bezos" },
       ticker: { type: "string" },
@@ -289,7 +289,7 @@ export const OPS: Record<string, Op> = {
   get_insider_trades: {
     name: "get_insider_trades",
     apiRoute: "/insiders/trades",
-    purpose: "One insider's disclosed trades (Form 4, Congress) by disclosure time. Backtests act at disclosed_at, never trade_date; open_market_only drops grants/exercises/gifts.",
+    purpose: "One insider's disclosed trades (Form 4; Congress: House and Senate) by disclosure time. Backtests act at disclosed_at, never trade_date; open_market_only drops grants/exercises/gifts. Congress amounts are dollar ranges; parse_flags says how a line was read.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       start: { type: "YYYY-MM-DD" },
@@ -326,7 +326,7 @@ export const OPS: Record<string, Op> = {
   get_insider_holdings: {
     name: "get_insider_holdings",
     apiRoute: "/insiders/holdings",
-    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed. Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: the last annual report's rows beside what trades since then imply; the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
+    purpose: "What an insider's filings say they hold on a date, point in time by filing date. 13F: the positions filed, an amendment read per position; none once the manager stopped reporting (ended, last_period_of_report). Form 4: the shares last stated, after a trade or on a Form 3/4/5 holding row. Congress: a Member's last annual report's rows (House or Senate) beside what trades since then imply; stated_held is null when the report doesn't say (the Senate's \"None (or less than $1,001)\"); the ranges aren't netted, so bought minus sold isn't what's left. basis and reported_by_filer say which kind each row is.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       date: { type: "YYYY-MM-DD" },
@@ -504,6 +504,70 @@ export const OPS: Record<string, Op> = {
     paging: "date",
     maxLimit: 2000,
   },
+  get_earnings: {
+    name: "get_earnings",
+    apiRoute: "/earnings",
+    purpose: "What each company's earnings press release (8-K) said, per fiscal quarter: GAAP and the company's adjusted (non-GAAP) revenue, diluted EPS, net income, operating income and margin, EBITDA and free cash flow side by side, public from the second the SEC accepted the release (weeks before the 10-Q), as known on any date (as_of). Adjusted figures are the company's own measures. A metric key that is absent = not printed; null and listed in not_verified = printed but failed our checks. The filed statements are get_statements; the same figures as screenable fields are fundamentals_*_adjusted_* (query). Pro and Commercial plans (Free and Plus: 403 tier_restricted).",
+    params: {
+      tickers: { type: "string[]", required: true, desc: "up to 50" },
+      limit: { type: "integer", desc: "quarters per company, newest first; default 8, max 40" },
+      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone; only releases public by then count" },
+      metrics: { type: "string[]", desc: "revenue, eps_diluted, net_income, operating_income, operating_margin, ebitda, free_cash_flow; default all" },
+      reconciliation: { type: "boolean", desc: "the company's GAAP-to-adjusted lines of each adjusted figure, where held (kind: start, adjustment, divisor, result)" },
+      share_basis: { type: "as_filed|as_of", desc: "default as_filed (as printed); as_of: per-share values restated for splits up to as_of" },
+    },
+    request: (a) => ({
+      path: "/earnings",
+      query: {
+        tickers: tickerList(a.tickers), limit: str(a.limit), as_of: str(a.as_of),
+        metrics: Array.isArray(a.metrics) ? a.metrics.join(",") : str(a.metrics),
+        reconciliation: str(a.reconciliation), share_basis: str(a.share_basis),
+      },
+    }),
+    rows: (d) => d?.data,
+  },
+  get_guidance: {
+    name: "get_guidance",
+    apiRoute: "/guidance",
+    purpose: "Company guidance (the company's own forecast, from its earnings press releases; not analyst estimates): per guided fiscal year or quarter, every guide the company gave oldest first, each with its range, its revision against the previous guide (initiated, raised, maintained, lowered, withdrawn) and, once the result is out, whether the company delivered (beat, met, missed) against its last guide for the period before the result, as known on any date (as_of). Covers every guided metric. Period status: open, delivered, withdrawn, ended. To screen (who raised guidance this week): query with guidance_direction = raised and guidance_direction_periods <= 5; get_diff reports a raise on your own tickers (guidance_direction -> raised). Pro and Commercial plans (Free and Plus: 403 tier_restricted).",
+    params: {
+      tickers: { type: "string[]", required: true, desc: "up to 50" },
+      limit: { type: "integer", desc: "guided periods per company, newest period first; default 4, max 20" },
+      period: { type: "all|annual|quarter", desc: "default all" },
+      metrics: { type: "string[]", desc: "revenue, eps_diluted, net_income, operating_income, operating_margin, gross_margin, ebitda, free_cash_flow, operating_expenses, capex, tax_rate; default all" },
+      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone; a delivery shows only when the result was public by then" },
+      share_basis: { type: "as_filed|as_of", desc: "default as_filed (as printed); as_of: per-share guides restated for splits up to as_of" },
+    },
+    request: (a) => ({
+      path: "/guidance",
+      query: {
+        tickers: tickerList(a.tickers), limit: str(a.limit), period: str(a.period),
+        metrics: Array.isArray(a.metrics) ? a.metrics.join(",") : str(a.metrics),
+        as_of: str(a.as_of), share_basis: str(a.share_basis),
+      },
+    }),
+    rows: (d) => d?.data,
+  },
+  get_kpis: {
+    name: "get_kpis",
+    apiRoute: "/kpis",
+    purpose: "The operating KPIs each company states in its earnings press release (8-K), per fiscal quarter, as printed with the company's own label: subscribers, customers, ARR, net revenue retention, same-store sales, store count, deliveries, production, backlog, remaining performance obligations, bookings, book-to-bill, payment volume, ARPU, occupancy, assets under management, organic revenue growth and others, company-wide and per segment, public from the second the SEC accepted the release, as known on any date (as_of). Each KPI is the company's own measure: definitions differ by company and over time. To screen (who grew ARR fastest, whose same-store sales turned negative): query with the fundamentals_kpi_* fields. Pro and Commercial plans (Free and Plus: 403 tier_restricted).",
+    params: {
+      tickers: { type: "string[]", required: true, desc: "up to 50" },
+      limit: { type: "integer", desc: "quarters per company, newest first; default 8, max 40" },
+      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone; only releases public by then count" },
+      kpis: { type: "string[]", desc: "only these kinds, e.g. arr, same_store_sales, backlog, subscribers; default all" },
+      scope: { type: "all|company|segment", desc: "default all; company: company-wide figures only" },
+    },
+    request: (a) => ({
+      path: "/kpis",
+      query: {
+        tickers: tickerList(a.tickers), limit: str(a.limit), as_of: str(a.as_of),
+        kpis: Array.isArray(a.kpis) ? a.kpis.join(",") : str(a.kpis), scope: str(a.scope),
+      },
+    }),
+    rows: (d) => d?.data,
+  },
   get_indexes: {
     name: "get_indexes",
     apiRoute: "/indexes",
@@ -522,12 +586,12 @@ export const OPS: Record<string, Op> = {
     request: (a) => ({ path: "/indexes/members", query: { index: lower(a.index), date: str(a.date) } }),
     hoist: (d) => ({ index: d?.index, date: d?.date }),
   },
-  // ---- The model level: TickerDB's own trading models (/v1/models). All six are Pro and Commercial only:
-  // the API answers 403 tier_restricted on Free and Plus. ----
+  // ---- The model level: TickerDB's own trading models (/v1/models). All six are on every plan, and every
+  // plan reads a model's whole record (2026-12-07; until then Pro and Commercial). ----
   get_models: {
     name: "get_models",
     apiRoute: "/models",
-    purpose: "TickerDB's own trading models (model level, model_* fields): each model's description, status (backtest or live), newest row and stats per segment. Backtest rows are replays; live rows were decided on the day. Not investment advice. Pro and Commercial plans.",
+    purpose: "TickerDB's own trading models (model level, model_* fields): each model's description, status (backtest or live), newest row and stats per segment. Backtest rows are replays; live rows were decided on the day. Not investment advice.",
     params: {
       asset_class: { type: "stock|crypto" },
       filters: { type: "string", desc: "JSON array of {field, op, value} on model fields, applied to each model's newest row" },
@@ -542,7 +606,7 @@ export const OPS: Record<string, Op> = {
   get_model: {
     name: "get_model",
     apiRoute: "/models/[slug]",
-    purpose: "One trading model: its rules, params and the fields it reads, the newest row with every band's change markers, and stats (backtest, live, all) with yearly returns. Pro and Commercial plans.",
+    purpose: "One trading model: its rules, params and the fields it reads, the newest row with every band's change markers, and stats (backtest, live, all) with yearly returns.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models, e.g. garp-core-10" },
     },
@@ -553,7 +617,7 @@ export const OPS: Record<string, Op> = {
   get_model_history: {
     name: "get_model_history",
     apiRoute: "/models/[slug]/history",
-    purpose: "A trading model's rows over time, one per date: equity, returns, drawdown, exposure, bands and change markers. model_segment says backtest (a replay) or live (decided on the day). Pro and Commercial plans.",
+    purpose: "A trading model's rows over time, one per date: equity, returns, drawdown, exposure, bands and change markers. model_segment says backtest (a replay) or live (decided on the day). Every plan reads the whole record.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models" },
       start: { type: "YYYY-MM-DD" },
@@ -573,7 +637,7 @@ export const OPS: Record<string, Op> = {
   get_model_holdings: {
     name: "get_model_holdings",
     apiRoute: "/models/[slug]/holdings",
-    purpose: "A trading model's book on a date (default newest): held positions plus what the decision at that close will buy (entering) or sell (exiting) at the next open, each held row with return_zone, age_zone, weight_zone and its best and worst return so far. The newest book (no date) is on every plan; a date is Pro and Commercial.",
+    purpose: "A trading model's book on a date (default newest): held positions plus what the decision at that close will buy (entering) or sell (exiting) at the next open, each held row with return_zone, age_zone, weight_zone and its best and worst return so far.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models" },
       date: { type: "YYYY-MM-DD" },
@@ -588,7 +652,7 @@ export const OPS: Record<string, Op> = {
   get_model_trades: {
     name: "get_model_trades",
     apiRoute: "/models/[slug]/trades",
-    purpose: "A trading model's trades, open and closed: entry and exit dates, prices and reasons, return after costs, plus bands per trade (exit_type, outcome_zone, path_zone, relative_zone vs the benchmark, duration_zone, entry market regime) that also work as filters. model_segment is the entry's segment (backtest or live). Pro and Commercial plans.",
+    purpose: "A trading model's trades, open and closed: entry and exit dates, prices and reasons, return after costs, plus bands per trade (exit_type, outcome_zone, path_zone, relative_zone vs the benchmark, duration_zone, entry market regime) that also work as filters. model_segment is the entry's segment (backtest or live). Every plan reads every trade.",
     params: {
       slug: { type: "string", required: true, desc: "model id from get_models" },
       status: { type: "open|closed|all" },
@@ -632,7 +696,7 @@ export const OPS: Record<string, Op> = {
   get_models_holdings: {
     name: "get_models_holdings",
     apiRoute: "/models/holdings",
-    purpose: "Holdings across every trading model, each at its own newest date: which models hold a ticker, or all current holdings, filterable by position band (return_zone, weight_zone). Pro and Commercial plans.",
+    purpose: "Holdings across every trading model, each at its own newest date: which models hold a ticker, or all current holdings, filterable by position band (return_zone, weight_zone).",
     params: {
       ticker: { type: "string", desc: "only models holding it" },
       asset_class: { type: "stock|crypto" },

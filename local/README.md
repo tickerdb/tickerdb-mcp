@@ -67,7 +67,7 @@ Eight tools. Field lists live in `get_schema`, and the less common endpoints sit
 | `get_summary` | One ticker: its latest snapshot, one date, a series, or each time a band was entered (`field`, `band`, `stats=true`) |
 | `get_market` | Market (`market_*`) and economy (`macro_*`) regime rows, one per date, and the dates a regime changed |
 | `get_ohlcv` | Daily or weekly end-of-day candles |
-| `search_tools` | Finds the other endpoints and their parameters: diff (what changed for your tickers), the watchlist and what changed for it, insiders, insider trades and holdings, funds, fund holdings and holders, indexes, index members, TickerDB's own trading models, status, account, and the raw search and universe routes |
+| `search_tools` | Finds the other endpoints and their parameters: diff (what changed for your tickers), the watchlist and what changed for it, financial statements, earnings releases (GAAP and adjusted), company guidance, insiders, insider trades and holdings, funds, fund holdings and holders, indexes, index members, TickerDB's own trading models, status, account, and the raw search and universe routes |
 | `call_tool` | Runs an endpoint found with `search_tools` |
 | `query_data` | Read-only SQL (SQLite) over results saved with `store_as` |
 
@@ -82,11 +82,11 @@ Where the tables live:
 
 ### Plans
 
-Every plan has every tool, field and timeframe except the [trading model data](#trading-models), which needs Pro or Commercial. Plans differ by credits and by how far back they read: Free reads the last 30 days (250 credits a month), Plus the last 5 years, Pro and Commercial everything from 2019. See [pricing](https://tickerdb.com/pricing).
+Every plan has every tool and timeframe. Pro and Commercial add financial statements, earnings, guidance, and the non-GAAP and guidance fields; on Free and Plus those return `403 tier_restricted`. Plans differ by credits and by how far back they read: Free reads the last 30 days (250 credits a month), Plus the last 5 years, Pro and Commercial everything from 2019. See [pricing](https://tickerdb.com/pricing).
 
 ## Trading models
 
-TickerDB runs trading models of its own and publishes what each holds and how it has performed (the model level, `model_*` fields). Six endpoints read that record. They need a **Pro or Commercial** plan; on Free and Plus they return `403 tier_restricted`. Run them with `call_tool`. `slug` is the model id from `get_models`, for example `garp-core-10`.
+TickerDB runs trading models of its own and publishes what each holds and how it has performed (the model level, `model_*` fields). Six endpoints read that record. They're on every plan, Free included, and every plan reads a model's whole record. Run them with `call_tool`. `slug` is the model id from `get_models`, for example `garp-core-10`.
 
 | `call_tool` name | Route | Returns |
 |---|---|---|
