@@ -287,6 +287,12 @@ test("earnings releases and company guidance run through call_tool with the rout
   await call("call_tool", { name: "get_guidance", params: { tickers: ["nvda"], period: "annual", as_of: "2026-06-30", share_basis: "as_of" } });
   assert.deepEqual(requests.at(-1).path, "/v1/guidance");
   assert.deepEqual(requests.at(-1).query, { tickers: "NVDA", period: "annual", as_of: "2026-06-30", share_basis: "as_of" });
+
+  const kpis = (await call("search_tools", { query: "same-store sales backlog KPIs" })).text;
+  assert.match(kpis, /^get_kpis:.*Pro and Commercial plans \(Free and Plus: 403 tier_restricted\)/m);
+  await call("call_tool", { name: "get_kpis", params: { tickers: ["cmg"], kpis: ["same_store_sales", "store_count"], scope: "company", limit: 4 } });
+  assert.deepEqual(requests.at(-1).path, "/v1/kpis");
+  assert.deepEqual(requests.at(-1).query, { tickers: "CMG", limit: "4", kpis: "same_store_sales,store_count", scope: "company" });
 });
 
 test("the model endpoints run through call_tool: slug in the path, paging, one-row detail", async () => {

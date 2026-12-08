@@ -459,6 +459,51 @@ export const OPS: Record<string, Op> = {
     }),
     rows: (d) => d?.rows,
   },
+  // ---- The sector level: one row per sector and date (/v1/sectors). ----
+  get_sectors: {
+    name: "get_sectors",
+    apiRoute: "/sectors",
+    purpose: "Every US stock sector on one date, point in time: its trend, breadth, valuation against its own history and against the market, growth, margins, price returns and relative strength against all stocks, rotation state, stocks near 52-week highs and lows, and ranks (sector_* fields), and for any stock field you name how the sector's stocks spread across it (a band: stocks per value with share, entered and left; a number: median, p25, p75). Use it to find which sectors are cheap, stretched, leading or weakening without reading every stock. changes=true returns only sectors where a sector band changed.",
+    params: {
+      fields: { type: "string[]", desc: "sector fields (get_schema level=sector), or up to 25 stock fields to roll up, e.g. momentum_rsi_zone; default every sector field" },
+      filters: { type: "json", desc: "array of {field, op, value} on sector fields, up to 10" },
+      changes: { type: "string", desc: "true, or a list of sector bands: only sectors where one changed on the date" },
+      timeframe: { type: "daily|weekly", desc: "default daily" },
+      date: { type: "YYYY-MM-DD", desc: "the newest rows on or before it; default the latest" },
+    },
+    request: (a) => ({
+      path: "/sectors",
+      query: { fields: json(a.fields), filters: json(a.filters), changes: json(a.changes), timeframe: str(a.timeframe), date: str(a.date) },
+    }),
+    rows: (d) => d?.rows,
+  },
+  get_sector: {
+    name: "get_sector",
+    apiRoute: "/sectors/[sector]",
+    purpose: "One sector on one date or over a date range (start, end): the same fields as get_sectors, so you can follow a sector's trend, valuation or the share of its stocks that are oversold through time. sector is a slug such as technology or financial-services; all is every stock together (stock fields only).",
+    params: {
+      sector: { type: "string", required: true, desc: "slug, e.g. technology, energy, financial-services; all for every stock" },
+      fields: { type: "string[]", desc: "sector fields, or up to 25 stock fields to roll up; required for sector=all" },
+      filters: { type: "json", desc: "array of {field, op, value} on sector fields, up to 10" },
+      changes: { type: "string", desc: "true, or a list of sector bands: only dates on which one changed" },
+      timeframe: { type: "daily|weekly", desc: "default daily" },
+      date: { type: "YYYY-MM-DD" },
+      start: { type: "YYYY-MM-DD", desc: "range start, with end" },
+      end: { type: "YYYY-MM-DD" },
+      order: { type: "asc|desc", desc: "ranges; default desc" },
+      limit: { type: "integer", desc: "ranges: rows, default 100, max 2000" },
+    },
+    request: (a) => ({
+      path: `/sectors/${encodeURIComponent(lower(a.sector) ?? "")}`,
+      query: {
+        fields: json(a.fields), filters: json(a.filters), changes: json(a.changes), timeframe: str(a.timeframe),
+        date: str(a.date), start: str(a.start), end: str(a.end), order: str(a.order), limit: str(a.limit),
+      },
+    }),
+    rows: (d) => d?.rows,
+    paging: "date",
+    maxLimit: 2000,
+  },
   get_earnings: {
     name: "get_earnings",
     apiRoute: "/earnings",
@@ -499,6 +544,26 @@ export const OPS: Record<string, Op> = {
         tickers: tickerList(a.tickers), limit: str(a.limit), period: str(a.period),
         metrics: Array.isArray(a.metrics) ? a.metrics.join(",") : str(a.metrics),
         as_of: str(a.as_of), share_basis: str(a.share_basis),
+      },
+    }),
+    rows: (d) => d?.data,
+  },
+  get_kpis: {
+    name: "get_kpis",
+    apiRoute: "/kpis",
+    purpose: "The operating KPIs each company states in its earnings press release (8-K), per fiscal quarter, as printed with the company's own label: subscribers, customers, ARR, net revenue retention, same-store sales, store count, deliveries, production, backlog, remaining performance obligations, bookings, book-to-bill, payment volume, ARPU, occupancy, assets under management, organic revenue growth and others, company-wide and per segment, public from the second the SEC accepted the release, as known on any date (as_of). Each KPI is the company's own measure: definitions differ by company and over time. To screen (who grew ARR fastest, whose same-store sales turned negative): query with the fundamentals_kpi_* fields. Pro and Commercial plans (Free and Plus: 403 tier_restricted).",
+    params: {
+      tickers: { type: "string[]", required: true, desc: "up to 50" },
+      limit: { type: "integer", desc: "quarters per company, newest first; default 8, max 40" },
+      as_of: { type: "string", desc: "YYYY-MM-DD or a timestamp with a zone; only releases public by then count" },
+      kpis: { type: "string[]", desc: "only these kinds, e.g. arr, same_store_sales, backlog, subscribers; default all" },
+      scope: { type: "all|company|segment", desc: "default all; company: company-wide figures only" },
+    },
+    request: (a) => ({
+      path: "/kpis",
+      query: {
+        tickers: tickerList(a.tickers), limit: str(a.limit), as_of: str(a.as_of),
+        kpis: Array.isArray(a.kpis) ? a.kpis.join(",") : str(a.kpis), scope: str(a.scope),
       },
     }),
     rows: (d) => d?.data,
