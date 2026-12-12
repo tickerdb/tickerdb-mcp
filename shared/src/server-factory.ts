@@ -105,10 +105,10 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
 
   meta(server.tool(
     "get_schema",
-    "Look up field names, descriptions, units and band values. Search rather than pulling everything (~400 KB): search=\"bull flag\", category=patterns, level=market. Names are <group>_<name>[_<unit>]; bands end in a category word (_zone, _state, _trend), raw numbers in a unit (_pct, _ratio, _usd). SEC statement ratios: category=fundamentals. Every band (tracked: true) also has _prev, _periods, _flips_recent_count, _flips_lookback and _stability, usable as fields and filters; lookups omit those rows unless markers=true. Over 25 matches lists names only: search again by exact name for a description.",
+    "Look up field names, descriptions, units and band values. Search rather than pulling everything (~400 KB): search=\"bull flag\" or \"hammer\", category=patterns (chart and candle patterns), category=gaps (price gaps), level=market. Names are <group>_<name>[_<unit>]; bands end in a category word (_zone, _state, _trend), raw numbers in a unit (_pct, _ratio, _usd). SEC statement ratios: category=fundamentals. Every band (tracked: true) also has _prev, _periods, _flips_recent_count, _flips_lookback and _stability, usable as fields and filters; lookups omit those rows unless markers=true. Over 25 matches lists names only: search again by exact name for a description.",
     {
       search: z.string().optional().describe("Words that must all appear in name, category or description."),
-      category: z.string().optional().describe("Comma-separated, e.g. patterns,volume."),
+      category: z.string().optional().describe("Comma-separated, e.g. patterns,gaps,volume."),
       level: z.enum(["ticker", "market", "model", "statement"]).optional().describe("ticker = per-asset fields; market = market_*/macro_*; model = model_* (TickerDB's trading models); statement = financial-statement lines (get_statements)."),
       compact: z.boolean().optional().describe("Name, type, values and description only."),
       markers: z.boolean().optional().describe("Include change-marker fields."),
@@ -155,7 +155,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
 
   meta(server.tool(
     "get_summary",
-    "One ticker's state: latest snapshot, one date, a start/end series (up to 50 rows; for a longer range add sample=even or use query), or band events. For events give field and optionally band: each says when the band was entered, what it left and how long that had lasted; stats=true returns how often each band was entered. fields trims to sections, paths or field names, e.g. trend, momentum.rsi_zone, fundamentals_pe_ratio, guidance. Field names are the get_schema names everywhere (no aliases). Market regimes are in get_market.",
+    "One ticker's state: latest snapshot, one date, a start/end series (up to 50 rows; for a longer range add sample=even or use query), or band events. For events give field and optionally band: each says when the band was entered, what it left and how long that had lasted; stats=true returns how often each band was entered. fields trims to sections, paths or field names, e.g. trend, momentum.rsi_zone, fundamentals_pe_ratio, guidance, patterns (chart and candle patterns), gaps (price gaps). Field names are the get_schema names everywhere (no aliases). Market regimes are in get_market.",
     {
       ticker: z.string().describe("e.g. AAPL, BTCUSD, SPY"),
       timeframe: tf,
