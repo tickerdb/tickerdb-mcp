@@ -77,7 +77,7 @@ Ten tools. Field lists live in `get_schema`, and the less common endpoints sit b
 
 | Tool | What it does |
 |---|---|
-| `get_schema` | Looks up field names, units and band values: `search="rsi zone"`, `category=patterns`, `level=market` (or `level=model`) |
+| `get_schema` | Looks up field names, units and band values: `search="rsi zone"`, `category=patterns` (chart and candle patterns) or `category=gaps` (price gaps), `level=market` (or `level=model`) |
 | `query` | Any cross-section or history. One date with filters, tickers, a sort or a limit is a ranked screen (`/v1/search`). One date with only fields is every asset (`/v1/universe`). `start` and `end` is every row in the range (`/v1/history`, weekly by default past about 6 months) |
 | `get_summary` | One ticker: its latest snapshot, one date, a series, or each time a band was entered (`field`, `band`, `stats=true`) |
 | `get_market` | Market (`market_*`) and economy (`macro_*`) regime rows, one per date, and the dates a regime changed |
