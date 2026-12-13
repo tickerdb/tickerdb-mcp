@@ -183,7 +183,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
 
   meta(server.tool(
     "get_market",
-    "Market-level rows, one per date, point in time: US equity market regime (market_*) and economy (macro_*) bands and values, e.g. market_regime_zone, macro_yield_curve_zone. changes=true returns only dates where a band changed. Field list: get_schema level=market. To find tickers under a regime, put market_/macro_ filters into query.",
+    "Market-level rows, one per date, point in time: US equity market regime and index futures positioning (market_*) and economy (macro_*) bands and values, e.g. market_regime_zone, market_futures_asset_manager_zone, macro_yield_curve_zone. changes=true returns only dates where a band changed. Field list: get_schema level=market. To find tickers under a regime, put market_/macro_ filters into query.",
     {
       fields: z.string().optional().describe('JSON array of market fields; ["*"] adds change markers.'),
       filters: z.string().optional().describe("JSON array of {field, op, value} on market fields."),
