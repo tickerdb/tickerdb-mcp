@@ -32,10 +32,22 @@ export interface Op {
   rows?: (data: any) => unknown[] | undefined;
   /** How fetch_all follows pages. */
   paging?: "offset" | "offset_full" | "cursor" | "date" | "tokens";
-  /** Page size fetch_all asks for when the caller gave no limit. */
-  maxLimit?: number;
+  /** Page size fetch_all asks for when the caller gave no limit (a function when it depends on the args). */
+  maxLimit?: number | ((args: Args) => number);
   /** Response-level values copied onto each stored row (e.g. ohlcv bars carry no ticker). */
   hoist?(data: any, args: Args): Row;
+}
+
+/**
+ * get_sector's largest page: 2000 rows, and at most 5000 roll-ups (rows x stock fields rolled up)
+ * per response (the API answers a larger limit with a 400 naming max_limit). Stock fields are the
+ * fields that are not sector_*.
+ */
+export function sectorPageLimit(args: Args): number {
+  const fields = Array.isArray(args.fields) ? args.fields.map(String)
+    : typeof args.fields === "string" ? args.fields.replace(/[[\]"\s]/g, "").split(",").filter(Boolean) : [];
+  const rollups = fields.filter((f) => !f.startsWith("sector_")).length;
+  return rollups > 0 ? Math.max(1, Math.min(2000, Math.floor(5000 / rollups))) : 2000;
 }
 
 const str = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : String(v));
@@ -491,7 +503,7 @@ export const OPS: Record<string, Op> = {
       start: { type: "YYYY-MM-DD", desc: "range start, with end" },
       end: { type: "YYYY-MM-DD" },
       order: { type: "asc|desc", desc: "ranges; default desc" },
-      limit: { type: "integer", desc: "ranges: rows, default 100, max 2000" },
+      limit: { type: "integer", desc: "ranges: rows, default 100, max 2000, and at most 5000 divided by the number of stock fields rolled up (25 fields: 200)" },
     },
     request: (a) => ({
       path: `/sectors/${encodeURIComponent(lower(a.sector) ?? "")}`,
@@ -502,7 +514,7 @@ export const OPS: Record<string, Op> = {
     }),
     rows: (d) => d?.rows,
     paging: "date",
-    maxLimit: 2000,
+    maxLimit: sectorPageLimit,
   },
   get_earnings: {
     name: "get_earnings",

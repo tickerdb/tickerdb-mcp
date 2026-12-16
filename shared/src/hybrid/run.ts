@@ -164,7 +164,9 @@ async function storePages(
   const { maxPages, maxRows } = ctx.limits;
   const follow = Boolean(opts.fetch_all && op.paging);
   const pageArgs: Args = { ...args };
-  if (follow && pageArgs.limit === undefined && op.maxLimit) pageArgs.limit = op.maxLimit;
+  if (follow && pageArgs.limit === undefined && op.maxLimit) {
+    pageArgs.limit = typeof op.maxLimit === "function" ? op.maxLimit(args) : op.maxLimit;
+  }
   if (follow && op.paging === "offset" && pageArgs.offset === undefined) pageArgs.offset = 0;
 
   const tokenQueue: string[] = [];
