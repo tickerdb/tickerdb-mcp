@@ -289,7 +289,7 @@ export const OPS: Record<string, Op> = {
   get_insider_trades: {
     name: "get_insider_trades",
     apiRoute: "/insiders/trades",
-    purpose: "One insider's disclosed trades (Form 4; Congress: House and Senate) by disclosure time. Backtests act at disclosed_at, never trade_date; open_market_only drops grants/exercises/gifts. Congress amounts are dollar ranges; parse_flags says how a line was read.",
+    purpose: "One insider's disclosed trades (Form 4; Congress: House and Senate) by disclosure time. Backtests act at disclosed_at, never trade_date; open_market_only drops grants/exercises/gifts and filings reviewed as no trade. Congress amounts are dollar ranges; parse_flags says how a line was read.",
     params: {
       insider: { type: "string", required: true, desc: "slug from get_insiders" },
       start: { type: "YYYY-MM-DD" },
