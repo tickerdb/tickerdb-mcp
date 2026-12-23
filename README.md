@@ -181,6 +181,10 @@ TICKERDB_WEBSITE_DIR=../tickerdb.com npm test   # Worker tests + API parity
 
 The parity test (`remote/test/api-parity.test.mjs`) reads the website checkout at `TICKERDB_WEBSITE_DIR` (default `../tickerdb.com`) and fails when a public `/v1` route is not reachable through a first-class tool or `call_tool`, or when a tool's params differ from its route's.
 
+### Plugins
+
+`plugins/` holds the Claude plugin (`plugins/claude`) and the ChatGPT and Codex plugin (`plugins/chatgpt`). Both use the skills in `plugins/claude/skills`. `npm run build:plugins` writes the ZIP that OpenAI takes, and [plugins/submission](plugins/submission/README.md) has the listing texts and steps.
+
 ### Deployment
 
 ```bash

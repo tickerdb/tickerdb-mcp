@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "build": "tsc -p tsconfig.json",
-    "test": "node --test remote/test/*.test.mjs",
+    "test": "node --test remote/test/*.test.mjs plugins/*.test.mjs",
+    "build:plugins": "node plugins/build.mjs",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
