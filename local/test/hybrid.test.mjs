@@ -123,6 +123,13 @@ function handle(url, res) {
   if (path === "/models") {
     return send({ level: "model", row_count: 1, models: [{ model: "garp-core-10", status: "backtest", latest: { model_equity_ratio: 8.22 }, stats: { backtest: { cagr_pct: 36.2 }, live: null, all: null } }] });
   }
+  if (path === "/sectors/technology") {
+    // The API's bound (engine issue 506): at most 5000 roll-ups (rows x stock fields) per response.
+    const rollups = (p.get("fields") ?? "").replace(/[[\]"]/g, "").split(",").filter((f) => f && !f.startsWith("sector_")).length;
+    const max = rollups ? Math.min(2000, Math.floor(5000 / rollups)) : 2000;
+    if (Number(p.get("limit") ?? 100) > max) return send({ error: { type: "invalid_parameter", max_limit: max } }, 400);
+    return send({ level: "sector", date_mode: "range", has_more: false, row_count: 1, rows: [{ sector: "Technology", date: "2026-11-30" }] });
+  }
   if (path === "/status") return send({ daily: { stock: "2026-11-05" } });
   return send({ error: { message: `stub: no route ${path}` } }, 404);
 }
@@ -623,4 +630,17 @@ test("every tool declares the shared output schema and returns structuredContent
   assert.equal(st.result.structuredContent.data, st.text);
   const err = await call("call_tool", { name: "get_nope" });
   assert.equal(err.result.isError, true);
+});
+
+test("get_sector fetch_all asks for the largest page its roll-up fields allow", async () => {
+  const fields = Array.from({ length: 25 }, (_, i) => `momentum_field_${i}`);
+  const { result, text } = await call("call_tool", {
+    name: "get_sector", params: { sector: "technology", fields, start: "2019-01-01", end: "2026-11-30" }, store_as: "tech", fetch_all: true,
+  });
+  assert.notEqual(result.isError, true, text);
+  assert.equal(requests.filter((r) => r.path === "/v1/sectors/technology").at(-1).query.limit, "200");
+  await call("call_tool", {
+    name: "get_sector", params: { sector: "technology", fields: ["sector_trend"], start: "2019-01-01", end: "2026-11-30" }, store_as: "tech2", fetch_all: true,
+  });
+  assert.equal(requests.filter((r) => r.path === "/v1/sectors/technology").at(-1).query.limit, "2000");
 });
