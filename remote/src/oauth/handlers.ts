@@ -60,9 +60,12 @@ export function handleAuthorizationServerMetadata(env: Env): Response {
   });
 }
 
-export function handleProtectedResourceMetadata(env: Env): Response {
+/** The MCP endpoints: /mcp, and /mcp/full with one tool per API endpoint (OpenAI's plugin directory). */
+export const MCP_PATHS = ['/mcp', '/mcp/full'];
+
+export function handleProtectedResourceMetadata(env: Env, path = '/mcp'): Response {
   return jsonResponse({
-    resource: `${env.MCP_URL}/mcp`,
+    resource: `${env.MCP_URL}${path}`,
     authorization_servers: [env.MCP_URL],
     scopes_supported: ['tickerdb'],
     bearer_methods_supported: ['header'],
@@ -692,11 +695,10 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
   }
 
   const resource = params.get('resource');
-  const expectedResource = `${env.MCP_URL}/mcp`;
 
   // OpenAI sends the RFC 8707 resource parameter. Keep it optional for older
   // OAuth clients, but reject a token explicitly requested for another server.
-  if (resource && resource !== expectedResource) {
+  if (resource && !MCP_PATHS.some((path) => resource === `${env.MCP_URL}${path}`)) {
     return jsonResponse(
       { error: 'invalid_target', error_description: 'Invalid resource.' },
       400,

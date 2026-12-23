@@ -157,15 +157,15 @@ export const QUERY_OP: Op = {
         // /v1/search has no dry_run or page_token: refuse them rather than drop them
         // (a dropped dry_run ran, and charged, the search; audit K4).
         if (dry_run) throw new Error("dry_run prices /v1/history requests. A range with a market_/macro_ filter runs on /v1/search, which has no dry_run: drop dry_run to run it (it is charged), or drop the market filter to price a /v1/history pull.");
-        if (page_token) throw new Error("page_token pages /v1/history. A range with a market_/macro_ filter runs on /v1/search: page it with offset, or fetch_all with store_as.");
-        if (limit !== undefined && Number(limit) > SEARCH_MAX_LIMIT) throw new Error(`limit is at most ${SEARCH_MAX_LIMIT} per page on /v1/search; use fetch_all with store_as for more.`);
+        if (page_token) throw new Error("page_token pages /v1/history. A range with a market_/macro_ filter runs on /v1/search: page it with offset.");
+        if (limit !== undefined && Number(limit) > SEARCH_MAX_LIMIT) throw new Error(`limit is at most ${SEARCH_MAX_LIMIT} per page on /v1/search; page with offset for more.`);
         return {
           op: searchOp(),
           args: { filters: all, fields, sort_by, sort_direction, timeframe, start, end, limit, offset, member_of, held_by, adjustment },
         };
       }
       if (offset !== undefined) throw new Error("offset pages one-date screens. A range pages with page_token (or fetch_all).");
-      if (sort_by) throw new Error("sort_by works on one date. For a range, store_as then ORDER BY in query_data.");
+      if (sort_by) throw new Error("sort_by works on one date; a range comes back in date order.");
       const wanted = fields ? [...fields] : [];
       for (const f of filters) if (f.field !== "ticker" && f.field !== "date" && !wanted.includes(f.field)) wanted.push(f.field);
       if (wanted.length === 0 && !ohlcv) throw new Error("A range needs fields (or ohlcv=true).");
@@ -186,7 +186,7 @@ export const QUERY_OP: Op = {
       if (asset_class) all.push({ field: "asset_class", op: "eq", value: asset_class });
       // /v1/search needs at least one filter; this one keeps every row.
       if (all.length === 0) all.push({ field: "ticker", op: "neq", value: "" });
-      if (limit !== undefined && Number(limit) > SEARCH_MAX_LIMIT) throw new Error(`limit is at most ${SEARCH_MAX_LIMIT} per page on /v1/search; use fetch_all with store_as for more.`);
+      if (limit !== undefined && Number(limit) > SEARCH_MAX_LIMIT) throw new Error(`limit is at most ${SEARCH_MAX_LIMIT} per page on /v1/search; page with offset for more.`);
       const lim = limit ?? (tickers?.length ? Math.min(SEARCH_MAX_LIMIT, tickers.length) : undefined);
       return {
         op: searchOp(),

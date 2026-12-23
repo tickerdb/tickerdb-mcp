@@ -1,6 +1,7 @@
 // Runs an operation: one call inline, or into the store (optionally following pages).
 import { callTickerDb } from "../api-client.js";
 import { formatApiError } from "../errors.js";
+import { fitRows, neutralBody } from "./direct.js";
 import { findRows, type Op } from "./ops.js";
 import { flattenRow, type DataStore } from "./store.js";
 
@@ -29,6 +30,8 @@ export interface RunContext {
   /** Absent when this server has nowhere to keep tables. */
   store?: DataStore;
   limits: RunLimits;
+  /** One tool per endpoint (direct.ts): nothing stored, long replies cut to fit, no upsell. */
+  direct?: boolean;
 }
 
 export interface StoreOptions {
@@ -123,7 +126,9 @@ export async function runOp(ctx: RunContext, baseOp: Op, args: Args, opts: Store
   if (opts.fetch_all && !table) table = await store!.autoName(tablePrefix(op));
 
   if (!table || !store) {
-    const { status, data } = await callOp(ctx.apiKey, op, args);
+    const res = await callOp(ctx.apiKey, op, args);
+    const { status } = res;
+    const data = ctx.direct ? (neutralBody(res.data) as typeof res.data) : res.data;
     if (status !== 200) return formatApiError(status, data);
     const rows = pageRows(op, data);
     if (op.route && data && typeof data === "object" && !Array.isArray(data)) (data as any).route = op.route;
@@ -131,9 +136,10 @@ export async function runOp(ctx: RunContext, baseOp: Op, args: Args, opts: Store
     if (op.paging === "offset_full" && data && typeof data === "object" && !Array.isArray(data)) {
       const served = rawCounts.get(data) ?? rows?.length ?? 0;
       if (served > 0 && served >= Number(args.limit ?? SEARCH_DEFAULT_LIMIT)) {
-        (data as any).more_pages = `A full page (${served} rows): there may be more. Page with offset, or store_as with fetch_all to get every row.`;
+        (data as any).more_pages = `A full page (${served} rows): there may be more. Page with offset${store ? ", or store_as with fetch_all to get every row" : ""}.`;
       }
     }
+    if (ctx.direct && ctx.limits.inlineMaxChars > 0 && rows) fitRows(data, rows, ctx.limits.inlineMaxChars);
     const body = JSON.stringify(data);
     if (store && ctx.limits.inlineMaxChars > 0 && body.length > ctx.limits.inlineMaxChars && rows && rows.length > 0) {
       const auto = await store.autoName(tablePrefix(op));

@@ -147,6 +147,13 @@ Three-package monorepo:
 
 Both transports use the same tool definitions; only the `store_as` table store differs (`local/src/sqlite-store.ts`, `remote/src/store.ts`). The MCP server is a thin client: access control, rate limiting and field filtering are handled by the TickerDB API.
 
+### Two addresses, one server
+
+- **`/mcp`**: the ten tools above. Use this one.
+- **`/mcp/full`**: one tool per API endpoint, with no `search_tools`, `call_tool` or saved tables (`shared/src/hybrid/direct.ts`). It's for OpenAI's plugin directory, which reviews every operation as its own tool and doesn't allow upgrade offers in a reply. Replies over 40,000 characters are cut, and `rows_cut` says so.
+
+Every tool needs a title and all three annotation hints on both. `remote/test/directory-rules.test.mjs` checks that.
+
 ### Authentication
 
 - **Bearer token:** `Authorization: Bearer tdb_...`

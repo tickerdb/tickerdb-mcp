@@ -2,8 +2,9 @@
 // (remote/): a few first-class tools with short descriptions, every other /v1 route
 // behind search_tools + call_tool, and a SQLite table store (store_as + query_data)
 // so large results stay out of the agent's context.
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer, type RegisteredTool } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { inputShape, isDirectTool, withoutOffers } from "./hybrid/direct.js";
 import { OPS, checkParams, describeOp, searchOps } from "./hybrid/ops.js";
 import { QUERY_OP } from "./hybrid/query.js";
 import { DEFAULT_LIMITS, NO_STORE, ok, runOp, text, type RunContext, type RunLimits } from "./hybrid/run.js";
@@ -45,6 +46,52 @@ export const SERVER_INSTRUCTIONS =
   "Other endpoints (diff, watchlist, financial statements, earnings, company guidance, insiders, holdings, funds, indexes, TickerDB's own trading models, status, account): search_tools, then call_tool. " +
   "A row dated D is known on D+1: act at the next session's open.";
 
+/** Instructions for direct mode: the same facts, without the tools that mode does not have. */
+export const DIRECT_INSTRUCTIONS = SERVER_INSTRUCTIONS
+  .replace(/For large pulls pass store_as.*?reads it with SQL\. /, "Long replies are cut and say so: ask for fewer fields, tickers or dates. ")
+  .replace("get_watchlist_diff (call_tool)", "get_watchlist_diff")
+  .replace(/Other endpoints \((.*?)\): search_tools, then call_tool\. /, "Each other endpoint has its own tool: $1. ");
+
+/** The name people see for each tool. Claude's and ChatGPT's directories require one on every tool. */
+export const TOOL_TITLES: Record<string, string> = {
+  get_schema: "Look up fields",
+  query: "Screen assets and query history",
+  get_summary: "Get one asset's state",
+  get_market: "Get market and economy data",
+  get_ohlcv: "Get price bars",
+  add_watchlist_tickers: "Add to watchlist",
+  remove_watchlist_tickers: "Remove from watchlist",
+  search_tools: "Find more data",
+  call_tool: "Get more data",
+  query_data: "Query saved results",
+  get_diff: "Compare two dates",
+  get_watchlist: "Get watchlist",
+  get_watchlist_diff: "Check watchlist for changes",
+  get_insiders: "Find insiders",
+  get_insider_trades: "Get insider trades",
+  get_insider_holdings: "Get insider holdings",
+  get_funds: "Find funds",
+  get_fund_holdings: "Get a fund's holdings",
+  get_fund_holders: "Get a stock's fund holders",
+  get_statements: "Get financial statements",
+  get_statement_lines: "Compare financial statement lines",
+  get_sectors: "Get every sector",
+  get_sector: "Get one sector",
+  get_earnings: "Get earnings releases",
+  get_guidance: "Get company guidance",
+  get_kpis: "Get company KPIs",
+  get_indexes: "List indexes",
+  get_index_members: "Get index members",
+  get_models: "List trading models",
+  get_model: "Get a trading model",
+  get_model_history: "Get a model's history",
+  get_model_holdings: "Get a model's holdings",
+  get_model_trades: "Get a model's trades",
+  get_models_holdings: "Find models holding an asset",
+  get_status: "Get data status",
+  get_account: "Get plan and credits",
+};
+
 export interface ServerOptions {
   /** Where store_as tables live. Without one, store_as, fetch_all and query_data return an error. */
   store?: DataStore;
@@ -53,19 +100,22 @@ export interface ServerOptions {
   local?: boolean;
   /** Per-tool _meta (the Worker's OAuth securitySchemes). */
   toolMeta?: Record<string, unknown>;
+  /** One tool per endpoint instead of search_tools + call_tool, and no store (hybrid/direct.ts). */
+  direct?: boolean;
   /** Where the store lives, for the query_data description. */
   storeNote?: string;
 }
 
-const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
+// openWorldHint is false on every tool: each one reads or changes TickerDB's own data and nothing else.
+const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
 const tf = z.enum(["daily", "weekly"]).optional().describe("Default daily.");
 const day = (what: string) => z.string().optional().describe(`${what} (YYYY-MM-DD).`);
-const storeParams = {
+const STORE_PARAMS = {
   store_as: z.string().optional().describe("Table name: store rows in SQLite, return only a summary. Read with query_data."),
   append: z.boolean().optional().describe("Add rows to an existing store_as table instead of replacing it."),
 };
-const fetchAll = {
+const FETCH_ALL = {
   fetch_all: z.boolean().optional().describe("Follow every page into store_as in this one call."),
 };
 
@@ -78,11 +128,16 @@ function split(args: Args) {
 
 /** apiKey may be a getter: the stdio server looks the key up per call (env, .env, config file). */
 export function createTickerDbServer(apiKey: string | (() => string), options: ServerOptions = {}): McpServer {
+  const direct = Boolean(options.direct);
+  // Annotated as the full shape so argument types stay the same in both modes.
+  const storeParams = (direct ? {} : STORE_PARAMS) as typeof STORE_PARAMS;
+  const fetchAll = (direct ? {} : FETCH_ALL) as typeof FETCH_ALL;
   const ctx: RunContext = {
+    direct,
     get apiKey() {
       return typeof apiKey === "function" ? apiKey() : apiKey;
     },
-    store: options.store,
+    store: direct ? undefined : options.store,
     limits: { ...DEFAULT_LIMITS, ...options.limits },
   };
   const server = new McpServer(
@@ -92,10 +147,16 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       description: "Point-in-time market data for AI agents: stocks, ETFs and crypto as named bands plus raw values.",
       websiteUrl: "https://tickerdb.com",
     },
-    { instructions: SERVER_INSTRUCTIONS },
+    { instructions: direct ? DIRECT_INSTRUCTIONS : SERVER_INSTRUCTIONS },
   );
-  const meta = (tool: { update(u: { outputSchema?: typeof OUTPUT_SCHEMA; _meta?: Record<string, unknown> }): void }) => {
-    tool.update({ outputSchema: OUTPUT_SCHEMA, ...(options.toolMeta ? { _meta: options.toolMeta } : {}) });
+  const titled = (tool: RegisteredTool, name: string) => {
+    const title = TOOL_TITLES[name];
+    tool.update({
+      title,
+      annotations: { title, ...tool.annotations },
+      outputSchema: OUTPUT_SCHEMA,
+      ...(options.toolMeta ? { _meta: options.toolMeta } : {}),
+    });
   };
 
   const run = (name: string) => async (args: Args) => {
@@ -103,7 +164,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
     return runOp(ctx, OPS[name], rest, opts);
   };
 
-  meta(server.tool(
+  titled(server.tool(
     "get_schema",
     "Look up field names, descriptions, units and band values. Search rather than pulling everything (~400 KB): search=\"bull flag\" or \"hammer\", category=patterns (chart and candle patterns), category=gaps (price gaps), level=market. Names are <group>_<name>[_<unit>]; bands end in a category word (_zone, _state, _trend), raw numbers in a unit (_pct, _ratio, _usd). SEC statement ratios: category=fundamentals. Every band (tracked: true) also has _prev, _periods, _flips_recent_count, _flips_lookback and _stability, usable as fields and filters; lookups omit those rows unless markers=true. Over 25 matches lists names only: search again by exact name for a description.",
     {
@@ -116,11 +177,11 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
     },
     RO,
     run("get_schema"),
-  ));
+  ), "get_schema");
 
-  meta(server.tool(
+  titled(server.tool(
     "query",
-    "Any cross-section or history (one ticker's full snapshot: get_summary). Give fields and filters (names from get_schema, e.g. fundamentals_returns_zone in [high, very_high]), then EITHER date (default latest) OR start+end. One date with filters, tickers, sort_by or limit: a ranked screen. One date with only fields: every asset. A range: every row in it, weekly by default past ~6 months; market_/macro_ filters keep only dates in that regime, other filters apply after the rows are fetched, so narrow with tickers, member_of or asset_class. Big pulls: store_as + fetch_all, then query_data.",
+    "Any cross-section or history (one ticker's full snapshot: get_summary). Give fields and filters (names from get_schema, e.g. fundamentals_returns_zone in [high, very_high]), then EITHER date (default latest) OR start+end. One date with filters, tickers, sort_by or limit: a ranked screen. One date with only fields: every asset. A range: every row in it, weekly by default past ~6 months; market_/macro_ filters keep only dates in that regime, other filters apply after the rows are fetched, so narrow with tickers, member_of or asset_class." + (direct ? "" : " Big pulls: store_as + fetch_all, then query_data."),
     {
       fields: z.array(z.string()).optional().describe('Columns, e.g. ["market_cap_usd","momentum_rsi_zone"]. Max 30. On a daily range, statement lines too as statement.<line> (e.g. statement.revenue; get_schema level=statement).'),
       filters: z
@@ -151,9 +212,9 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       const { rest, opts } = split(args);
       return runOp(ctx, QUERY_OP, rest, opts);
     },
-  ));
+  ), "query");
 
-  meta(server.tool(
+  titled(server.tool(
     "get_summary",
     "One ticker's state: latest snapshot, one date, a start/end series (up to 50 rows; for a longer range add sample=even or use query), or band events. For events give field and optionally band: each says when the band was entered, what it left and how long that had lasted; stats=true returns how often each band was entered. fields trims to sections, paths or field names, e.g. trend, momentum.rsi_zone, fundamentals_pe_ratio, guidance, patterns (chart and candle patterns), gaps (price gaps). Field names are the get_schema names everywhere (no aliases). Market regimes are in get_market.",
     {
@@ -179,9 +240,9 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
     },
     RO,
     run("get_summary"),
-  ));
+  ), "get_summary");
 
-  meta(server.tool(
+  titled(server.tool(
     "get_market",
     "Market-level rows, one per date, point in time: US equity market regime (market_*) and economy (macro_*) bands and values, e.g. market_regime_zone, macro_yield_curve_zone, or the percent of stocks below their 8 to 200-day or week average (market_stocks_below_ma50_pct, market_stocks_below_ma50w_pct) with its band and percentile. changes=true returns only dates where a band changed. Field list: get_schema level=market. To find tickers under a regime, put market_/macro_ filters into query.",
     {
@@ -199,11 +260,11 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
     },
     RO,
     run("get_market"),
-  ));
+  ), "get_market");
 
-  meta(server.tool(
+  titled(server.tool(
     "get_ohlcv",
-    "End-of-day OHLCV candles for one ticker, daily or weekly (weeks dated by Sunday). Paged: pass next_cursor back as cursor, or use store_as with fetch_all for the whole range in one call.",
+    "End-of-day OHLCV candles for one ticker, daily or weekly (weeks dated by Sunday). Paged: pass next_cursor back as cursor" + (direct ? "." : ", or use store_as with fetch_all for the whole range in one call."),
     {
       ticker: z.string().describe("e.g. AAPL"),
       timeframe: tf,
@@ -218,27 +279,42 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
     },
     RO,
     run("get_ohlcv"),
-  ));
+  ), "get_ohlcv");
 
   // The account's watchlist: these change the account, so they are not read-only (call_tool is).
-  const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+  const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const watchTickers = z.array(z.string()).min(1).max(50).describe("Ticker symbols, e.g. [\"NVDA\", \"AMD\"]. Up to 50.");
-  meta(server.tool(
+  titled(server.tool(
     "add_watchlist_tickers",
-    "Add tickers to the user's TickerDB watchlist (one per account, shared with the website's Track buttons and Claude/ChatGPT watchlist links). Idempotent: already-present tickers come back in already; unknown ones in unknown. No ticker limit; free. Then get_watchlist_diff (call_tool) reports what changed for them since the last check: score, upside and downside potential, earnings, big price moves, trend changes, RSI oversold, volume spikes, insider trades, analyst changes, serious 8-K filings and dividend cuts.",
+    `Add tickers to the user's TickerDB watchlist (one per account, shared with the website's Track buttons and Claude/ChatGPT watchlist links). Idempotent: already-present tickers come back in already; unknown ones in unknown. No ticker limit; free. Then get_watchlist_diff${direct ? "" : " (call_tool)"} reports what changed for them since the last check: score, upside and downside potential, earnings, big price moves, trend changes, RSI oversold, volume spikes, insider trades, analyst changes, serious 8-K filings and dividend cuts.`,
     { tickers: watchTickers },
     WRITE,
     run("add_watchlist_tickers"),
-  ));
-  meta(server.tool(
+  ), "add_watchlist_tickers");
+  titled(server.tool(
     "remove_watchlist_tickers",
     "Remove tickers from the user's TickerDB watchlist. Idempotent: tickers not on it come back in missing. Free.",
     { tickers: watchTickers },
     { ...WRITE, destructiveHint: true },
     run("remove_watchlist_tickers"),
-  ));
+  ), "remove_watchlist_tickers");
 
-  meta(server.tool(
+  if (direct) {
+    for (const op of Object.values(OPS).filter(isDirectTool)) {
+      // A full watchlist check moves the account's last-check marker, so it is not a pure read.
+      const hints = op.name === "get_watchlist_diff" ? { ...WRITE, idempotentHint: false } : RO;
+      titled(server.tool(op.name, withoutOffers(op.purpose ?? ""), inputShape(op), hints, async (args: Args) => {
+        try {
+          return await runOp(ctx, op, checkParams(op, args), {});
+        } catch (e) {
+          return text((e as Error).message, true);
+        }
+      }), op.name);
+    }
+    return server;
+  }
+
+  titled(server.tool(
     "search_tools",
     "Find the other TickerDB endpoints: diff (what changed for your tickers), the watchlist and what changed for it, financial statements (point in time), earnings releases (GAAP and adjusted), company guidance, insiders (trades, holdings), funds (holdings, holders), indexes (members), TickerDB's trading models (list, detail, history, holdings, trades), status, account, and the raw search and universe routes. Returns each match's name, purpose and params (* = required). Empty query lists all. Run one with call_tool.",
     { query: z.string().optional().describe("Words, e.g. insider trades.") },
@@ -248,11 +324,11 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       const body = ops.length ? ops.map(describeOp).join("\n") : `No match. Try: ${searchOps("").map((o) => o.name).join(", ")}.`;
       return ok(body, body);
     },
-  ));
+  ), "search_tools");
 
-  meta(server.tool(
+  titled(server.tool(
     "call_tool",
-    "Run an endpoint found with search_tools: its name plus a params object. store_as, append and fetch_all work as on the other data tools.",
+    "Read from a TickerDB API endpoint found with search_tools (https://tickerdb.com/docs): its name plus a params object. Reads only. store_as, append and fetch_all work as on the other data tools.",
     {
       name: z.string().describe("e.g. get_insider_trades"),
       params: z.record(z.unknown()).optional().describe("Endpoint params."),
@@ -274,7 +350,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       }
       return runOp(ctx, op, args, { store_as, append, fetch_all });
     },
-  ));
+  ), "call_tool");
 
   const where = options.storeNote ? ` ${options.storeNote}` : "";
   const queryDataParams = {
@@ -283,7 +359,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
     format: z.enum(["json", "csv"]).optional().describe("csv: rows as CSV text. Default json."),
     ...(options.local ? { output_path: z.string().optional().describe("CSV file path for the full result (every row).") } : {}),
   };
-  meta(server.tool(
+  titled(server.tool(
     "query_data",
     `Read-only SQL (SQLite) over tables saved with store_as: SELECT or WITH, plus SHOW TABLES and DESCRIBE <table>. Returns at most ${QUERY_MAX_ROWS} rows${options.local ? "; output_path writes the full result to a CSV file for bulk work" : ""}. Nested fields are flattened with _ (trend.direction -> trend_direction); booleans are 1/0.${where}`,
     queryDataParams,
@@ -301,7 +377,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
         return text((e as Error).message, true);
       }
     },
-  ));
+  ), "query_data");
 
   return server;
 }
