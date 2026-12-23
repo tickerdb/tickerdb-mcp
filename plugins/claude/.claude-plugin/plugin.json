@@ -1,0 +1,25 @@
+{
+  "name": "tickerdb",
+  "displayName": "TickerDB",
+  "version": "1.0.0",
+  "description": "Screen stocks, ETFs and crypto, research a company through time, test an idea on history without look-ahead, and review your watchlist. Uses your TickerDB account.",
+  "author": {
+    "name": "TickerDB",
+    "email": "support@tickerdb.com",
+    "url": "https://tickerdb.com"
+  },
+  "privacyPolicyUrl": "https://tickerdb.com/privacy",
+  "homepage": "https://tickerdb.com/docs/mcp",
+  "repository": "https://github.com/tickerdb/tickerdb-mcp",
+  "license": "MIT",
+  "keywords": [
+    "stocks",
+    "etfs",
+    "crypto",
+    "market data",
+    "screener",
+    "backtest",
+    "fundamentals",
+    "watchlist"
+  ]
+}

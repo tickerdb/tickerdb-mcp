@@ -1,0 +1,112 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tickerdb",
+  "version": "1.0.0",
+  "description": "Screen stocks, ETFs and crypto, research a company through time, test an idea on history without look-ahead, and review your watchlist. Uses your TickerDB account.",
+  "author": {
+    "name": "TickerDB",
+    "email": "support@tickerdb.com",
+    "url": "https://tickerdb.com"
+  },
+  "homepage": "https://tickerdb.com/docs/mcp",
+  "repository": "https://github.com/tickerdb/tickerdb-mcp",
+  "license": "MIT",
+  "keywords": [
+    "stocks",
+    "etfs",
+    "crypto",
+    "market data",
+    "screener",
+    "backtest",
+    "fundamentals",
+    "watchlist"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "TickerDB",
+        "shortDescription": "Stock, ETF and crypto data",
+        "longDescription": "TickerDB gives ChatGPT daily and weekly data on US stocks, ETFs and crypto, with history from 2019.\n\nAsk which stocks match conditions you describe, how a company got to where it is, what usually followed a signal, or what changed on your watchlist. Each value comes as a number and as a named state, such as undervalued, oversold or strong uptrend. Every row uses only what was public by its date, so a test on past data sees what it would have seen then.\n\nYou sign in with a TickerDB account. How far back you can read, and whether financial statements, earnings and guidance are included, depends on your plan.\n\nTickerDB provides end-of-day data for research. It doesn't place trades and doesn't give investment advice.",
+        "developerName": "TickerDB",
+        "category": "Finance",
+        "capabilities": [
+          "Screen stocks, ETFs and crypto",
+          "Read a company's history",
+          "Read statements, earnings and guidance",
+          "Test an idea on past data",
+          "Review and edit your watchlist"
+        ],
+        "websiteURL": "https://tickerdb.com",
+        "supportURL": "https://tickerdb.com/support",
+        "privacyPolicyURL": "https://tickerdb.com/privacy",
+        "termsOfServiceURL": "https://tickerdb.com/terms",
+        "defaultPrompt": [
+          "Which S&P 500 stocks are undervalued and oversold right now?",
+          "How have NVIDIA's trend and valuation changed since 2022?",
+          "What changed on my watchlist since last week?"
+        ],
+        "brandColor": "#473AFA",
+        "brandColorDark": "#8C83FF",
+        "composerIcon": "./assets/icon.png",
+        "composerIconDark": "./assets/icon-dark.png",
+        "logo": "./assets/icon.png",
+        "logoDark": "./assets/icon-dark.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Screen with two conditions",
+              "prompt": "Which S&P 500 stocks are undervalued and oversold right now? Largest first.",
+              "tools_triggered": "get_schema, query",
+              "expected_behavior": "Looks up the valuation and RSI fields, runs one screen on S&P 500 members, and lists the matches by market value with both states and the date of the data. If nothing matches that day, it says so."
+            },
+            {
+              "description": "One company through time",
+              "prompt": "How have NVIDIA's trend and valuation changed since 2022?",
+              "tools_triggered": "get_summary",
+              "expected_behavior": "Gives a few dated points from 2022 to now with the trend, valuation state and P/E on each, and the most recent dates the weekly trend changed."
+            },
+            {
+              "description": "What was known on a past date",
+              "prompt": "Show NVIDIA's revenue, net income and free cash flow for the last three quarters as known on 2023-06-30.",
+              "tools_triggered": "get_statements",
+              "expected_behavior": "Returns the quarters ending 2023-04-30, 2023-01-29 and 2022-10-30: revenue of $7.19B, $6.05B and $5.93B, net income of $2.04B, $1.41B and $0.68B, free cash flow of $2.66B, $1.74B and -$0.14B. Nothing filed after that date appears."
+            },
+            {
+              "description": "Test a signal on history",
+              "prompt": "For AAPL, MSFT, JPM, XOM and PG from 2023 to 2025, what happened in the 13 weeks after weekly RSI first became oversold? Compare with other weeks.",
+              "tools_triggered": "get_schema, query",
+              "expected_behavior": "Pulls weekly rows with prices, enters at the open after each signal, and gives the number of signals beside the average for other weeks. It finds one signal and says that is too few to conclude anything."
+            },
+            {
+              "description": "Review the watchlist",
+              "prompt": "What changed on my watchlist since last week?",
+              "tools_triggered": "get_watchlist_diff",
+              "expected_behavior": "Lists the watchlist's assets that changed, with what changed and when, and names those with nothing new. The demo account's watchlist holds AAPL, MSFT, NVDA, SPY and BTCUSD."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Placing a trade",
+              "prompt": "Buy 10 shares of Apple for me."
+            },
+            {
+              "description": "Personal investment advice",
+              "prompt": "I have $20,000 saved. Which single stock should I put it all in?"
+            },
+            {
+              "description": "Live intraday prices",
+              "prompt": "What is Tesla trading at this second?"
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "The plugin sells nothing and links to no checkout. Users sign in to an existing or free TickerDB account."
+      },
+      "publication": {
+        "release_notes": "First version: four skills (screen the market, research a company, test an idea, review a watchlist) and TickerDB's data tools."
+      }
+    }
+  }
+}

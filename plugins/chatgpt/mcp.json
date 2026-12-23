@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "tickerdb": {
+      "type": "streamable-http",
+      "url": "https://mcp.tickerdb.com/mcp/full",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://tickerdb.com/oauth/authorize",
+            "tokenUrl": "https://mcp.tickerdb.com/token",
+            "registrationUrl": "https://mcp.tickerdb.com/register",
+            "resource": "https://mcp.tickerdb.com/mcp/full",
+            "baseScopes": [
+              "tickerdb"
+            ],
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}
