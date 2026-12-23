@@ -10,6 +10,7 @@ import {
   handleRegister,
   handleToken,
   handleRevoke,
+  MCP_PATHS,
   resolveOAuthToken,
   type Env,
 } from "./oauth/handlers.js";
@@ -33,7 +34,12 @@ const TOOL_META: Record<string, unknown> = {
  */
 const REMOTE_LIMITS = { maxPages: 200, maxRows: 1_000_000, inlineMaxChars: 40_000, historyPageRows: 10_000 };
 
-function serverOptions(apiKey: string, env: Env): ServerOptions {
+/** /mcp/full: one tool per endpoint and no store, so a page is what one reply can hold. */
+const DIRECT_PATH = "/mcp/full";
+const DIRECT_LIMITS = { inlineMaxChars: 40_000, historyPageRows: 100 };
+
+function serverOptions(apiKey: string, env: Env, path: string): ServerOptions {
+  if (path === DIRECT_PATH) return { direct: true, limits: DIRECT_LIMITS, toolMeta: TOOL_META };
   const ttlHours = STORE_TTL_MS / 3_600_000;
   return {
     store: env.TICKERDB_STORE && apiKey !== PUBLIC_DISCOVERY_API_KEY ? new RemoteStore(env.TICKERDB_STORE, apiKey) : undefined,
@@ -60,6 +66,7 @@ type RpcInfo = {
 
 type SessionEntry = {
   apiKey: string;
+  path: string;
   transport: WebStandardStreamableHTTPServerTransport;
   lastUsedAt: number;
 };
@@ -95,8 +102,9 @@ export default {
       return withCors(handleProtectedResourceMetadata(env));
     }
 
-    if (url.pathname === "/.well-known/oauth-protected-resource/mcp" && request.method === "GET") {
-      return withCors(handleProtectedResourceMetadata(env));
+    const metadataPath = MCP_PATHS.find((path) => url.pathname === `/.well-known/oauth-protected-resource${path}`);
+    if (metadataPath && request.method === "GET") {
+      return withCors(handleProtectedResourceMetadata(env, metadataPath));
     }
 
     if (url.pathname === "/.well-known/openid-configuration" && request.method === "GET") {
@@ -126,7 +134,7 @@ export default {
       return withCors(await handleRevoke(request, env));
     }
 
-    if (url.pathname === "/mcp" && sessionMode === "stateless") {
+    if (MCP_PATHS.includes(url.pathname) && sessionMode === "stateless") {
       if (request.method === "GET" || request.method === "DELETE") {
         return methodNotAllowed(STATELESS_ALLOW_HEADER);
       }
@@ -183,7 +191,7 @@ export default {
         // With public discovery on (the default), an unsigned tools/call is answered in-band;
         // anything else unsigned gets the 401 challenge below.
         if (env.MCP_PUBLIC_DISCOVERY !== "0" && rpcInfo.method === "tools/call") {
-          const response = oauthRequiredToolResponse(parsedBody, env);
+          const response = oauthRequiredToolResponse(parsedBody, env, url.pathname);
           logRequest("finish", {
             requestId,
             path: url.pathname,
@@ -221,7 +229,7 @@ export default {
           return jsonError(400, "Invalid MCP JSON-RPC request.");
         }
 
-        return jsonError(401, "Missing Authorization header.", oauthChallengeHeaders(env));
+        return jsonError(401, "Missing Authorization header.", oauthChallengeHeaders(env, url.pathname));
       }
 
       apiKey = PUBLIC_DISCOVERY_API_KEY;
@@ -263,7 +271,7 @@ export default {
         return jsonError(
           401,
           "Invalid or expired OAuth token.",
-          oauthChallengeHeaders(env, {
+          oauthChallengeHeaders(env, url.pathname, {
             error: "invalid_token",
             errorDescription: "The access token is missing, expired, or invalid.",
           }),
@@ -275,6 +283,7 @@ export default {
       const transport = await resolveTransport({
         apiKey,
         env,
+        path: url.pathname,
         sessionId,
         isInit,
         sessionMode,
@@ -340,6 +349,7 @@ export default {
 async function resolveTransport({
   apiKey,
   env,
+  path,
   sessionId,
   isInit,
   sessionMode,
@@ -347,18 +357,19 @@ async function resolveTransport({
 }: {
   apiKey: string;
   env: Env;
+  path: string;
   sessionId: string | null;
   isInit: boolean;
   sessionMode: SessionMode;
   requestId: string;
 }): Promise<WebStandardStreamableHTTPServerTransport> {
   if (sessionMode === "stateless") {
-    return createStatelessTransport(apiKey, env);
+    return createStatelessTransport(apiKey, env, path);
   }
 
   if (sessionId) {
     const existing = sessions.get(sessionId);
-    if (!existing) {
+    if (!existing || existing.path !== path) {
       throw new TransportResolutionError(
         404,
         `Session not found for Mcp-Session-Id ${shortId(sessionId)}.`,
@@ -375,7 +386,7 @@ async function resolveTransport({
   }
 
   if (isInit) {
-    return createStatefulTransport(apiKey, env);
+    return createStatefulTransport(apiKey, env, path);
   }
 
   throw new TransportResolutionError(
@@ -402,8 +413,9 @@ async function resolveApiKey(bearerToken: string, env: Env): Promise<string | nu
 async function createStatefulTransport(
   apiKey: string,
   env: Env,
+  path: string,
 ): Promise<WebStandardStreamableHTTPServerTransport> {
-  const server = createTickerDbServer(apiKey, serverOptions(apiKey, env));
+  const server = createTickerDbServer(apiKey, serverOptions(apiKey, env, path));
   let transport!: WebStandardStreamableHTTPServerTransport;
 
   transport = new WebStandardStreamableHTTPServerTransport({
@@ -411,6 +423,7 @@ async function createStatefulTransport(
     onsessioninitialized: (sessionId) => {
       sessions.set(sessionId, {
         apiKey,
+        path,
         transport,
         lastUsedAt: Date.now(),
       });
@@ -433,8 +446,9 @@ async function createStatefulTransport(
 async function createStatelessTransport(
   apiKey: string,
   env: Env,
+  path: string,
 ): Promise<WebStandardStreamableHTTPServerTransport> {
-  const server = createTickerDbServer(apiKey, serverOptions(apiKey, env));
+  const server = createTickerDbServer(apiKey, serverOptions(apiKey, env, path));
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -504,7 +518,7 @@ function isPublicDiscoveryRequest(
   isInit: boolean,
   rpcMethod: string | null,
 ): boolean {
-  if (path !== "/mcp" || method !== "POST") {
+  if (!MCP_PATHS.includes(path) || method !== "POST") {
     return false;
   }
 
@@ -516,7 +530,7 @@ function isPublicDiscoveryRequest(
 }
 
 function isMalformedMcpPost(path: string, method: string, rpcMethod: string | null): boolean {
-  if (path !== "/mcp" || method !== "POST") {
+  if (!MCP_PATHS.includes(path) || method !== "POST") {
     return false;
   }
 
@@ -642,8 +656,8 @@ function jsonError(status: number, message: string, extraHeaders?: Record<string
   });
 }
 
-function oauthRequiredToolResponse(parsedBody: unknown, env: Env): Response {
-  const challengeHeaders = oauthChallengeHeaders(env, {
+function oauthRequiredToolResponse(parsedBody: unknown, env: Env, path: string): Response {
+  const challengeHeaders = oauthChallengeHeaders(env, path, {
     error: "invalid_token",
     errorDescription: "Sign in to TickerDB to continue.",
   });
@@ -684,11 +698,12 @@ function getRpcId(parsedBody: unknown): string | number | null {
 
 function oauthChallengeHeaders(
   env: Env,
+  path: string,
   options?: { error?: string; errorDescription?: string },
 ): Record<string, string> {
   const challengeParts = [
     `Bearer realm="TickerDB MCP"`,
-    `resource_metadata="${env.MCP_URL}/.well-known/oauth-protected-resource/mcp"`,
+    `resource_metadata="${env.MCP_URL}/.well-known/oauth-protected-resource${MCP_PATHS.includes(path) ? path : "/mcp"}"`,
     `scope="tickerdb"`,
   ];
 

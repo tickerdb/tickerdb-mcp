@@ -43,9 +43,9 @@ const initializeBody = {
 };
 
 // Plain HTTP: wrangler's fetch fails on a 401 to a request with a body ("expected non-null body source").
-function rawPost(worker, body) {
+function rawPost(worker, body, path = "/mcp") {
   return new Promise((resolve, reject) => {
-    const req = httpRequest({ host: worker.address, port: worker.port, path: "/mcp", method: "POST", headers: mcpHeaders }, (res) => {
+    const req = httpRequest({ host: worker.address, port: worker.port, path, method: "POST", headers: mcpHeaders }, (res) => {
       res.resume();
       res.on("end", () => resolve(res));
     });
@@ -121,4 +121,20 @@ test("a directory scanner gets the complete unauthenticated discovery handshake 
       "search_tools",
     ],
   );
+});
+
+test("/mcp/full signs in like /mcp, with its own resource metadata", async (t) => {
+  const worker = await startWorker(t, { MCP_URL: "https://mcp.example.test", SITE_URL: "https://example.test" });
+  for (const path of ["/mcp", "/mcp/full"]) {
+    const res = await rawPost(worker, initAs("openai-mcp"), path);
+    assert.equal(res.statusCode, 401);
+    assert.match(res.headers["www-authenticate"], new RegExp(`resource_metadata="https://mcp.example.test/.well-known/oauth-protected-resource${path}"`));
+    const metadata = await (await worker.fetch(`http://localhost/.well-known/oauth-protected-resource${path}`)).json();
+    assert.equal(metadata.resource, `https://mcp.example.test${path}`);
+  }
+  const list = await worker.fetch("http://localhost/mcp/full", {
+    method: "POST", headers: mcpHeaders, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+  });
+  const names = (await list.json()).result.tools.map((tool) => tool.name);
+  assert.ok(names.includes("get_statements") && !names.includes("call_tool"));
 });
