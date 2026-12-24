@@ -166,7 +166,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
 
   titled(server.tool(
     "get_schema",
-    "Look up field names, descriptions, units and band values. Search rather than pulling everything (~400 KB): search=\"bull flag\" or \"hammer\", category=patterns (chart and candle patterns), category=gaps (price gaps), level=market. Names are <group>_<name>[_<unit>]; bands end in a category word (_zone, _state, _trend), raw numbers in a unit (_pct, _ratio, _usd). SEC statement ratios: category=fundamentals. Every band (tracked: true) also has _prev, _periods, _flips_recent_count, _flips_lookback and _stability, usable as fields and filters; lookups omit those rows unless markers=true. Over 25 matches lists names only: search again by exact name for a description.",
+    "Look up field names, descriptions, units and band values. Search rather than pulling everything (several hundred KB): search=\"bull flag\" or \"hammer\", category=patterns (chart and candle patterns), category=gaps (price gaps), level=market. Names are <group>_<name>[_<unit>]; bands end in a category word (_zone, _state, _trend), raw numbers in a unit (_pct, _ratio, _usd). SEC statement ratios: category=fundamentals. Every band (tracked: true) also has _prev, _periods, _flips_recent_count, _flips_lookback and _stability, usable as fields and filters; lookups omit those rows unless markers=true. Over 25 matches lists names only: search again by exact name for a description.",
     {
       search: z.string().optional().describe("Words that must all appear in name, category or description."),
       category: z.string().optional().describe("Comma-separated, e.g. patterns,gaps,volume."),
@@ -203,7 +203,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       page_token: z.string().optional().describe("Range: a token from page_tokens or next_page_token (same params)."),
       dry_run: z.boolean().optional().describe("Range without a market_/macro_ filter: returns what it would cost in credits. No data, no charge."),
       ohlcv: z.boolean().optional().describe("Range only: add ohlcv_open/high/low/close/volume."),
-      adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("Price basis of the bars (ohlcv) and of the price fields (trend_ma*_price, support/resistance_level_price): split (default, adjusted for every split up to today), raw (as quoted on each row date) or, on a range, split_dividend (total return). One date takes split or raw, and filters compare on that basis."),
+      adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("Price basis of the bars (ohlcv) and of the price fields (trend_ma*_price, support/resistance_level_price): split (default, adjusted for every split up to today), raw (as quoted on each row date) or, on a range, split_dividend (total return). One date takes split or raw, and filters compare on that basis. It also sets the share basis of adjusted and guided EPS, and of statement EPS on a range, by splits only: per_share_basis says split_adjusted, or row_date with raw. Statement EPS stays in statement.currency, per ordinary share."),
       ...storeParams,
       ...fetchAll,
     },
@@ -235,7 +235,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       context_ticker: z.string().optional().describe("Keep only events when this second asset was in context_band, e.g. SPY. Needs context_field and context_band."),
       context_field: z.string().optional().describe("Band field on context_ticker."),
       context_band: z.string().optional().describe("Band value on context_ticker."),
-      adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("Price basis: split (default), split_dividend (total return) or raw (as traded)."),
+      adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("Price basis: split (default), split_dividend (total return) or raw (as traded). On a past date or range, adjusted and guided EPS follow it by splits only; per_share_basis says which basis."),
       ...storeParams,
     },
     RO,
