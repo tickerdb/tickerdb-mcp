@@ -202,7 +202,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
       offset: z.number().int().min(0).optional().describe("One date: skip this many ranked rows."),
       page_token: z.string().optional().describe("Range: a token from page_tokens or next_page_token (same params)."),
       dry_run: z.boolean().optional().describe("Range without a market_/macro_ filter: returns what it would cost in credits. No data, no charge."),
-      ohlcv: z.boolean().optional().describe("Range only: add ohlcv_open/high/low/close/volume."),
+      ohlcv: z.boolean().optional().describe("Range only: add ohlcv_open/high/low/close/volume. ohlcv_open is null when there is no confirmed opening price."),
       adjustment: z.enum(["split", "split_dividend", "raw"]).optional().describe("Price basis of the bars (ohlcv) and of the price fields (trend_ma*_price, support/resistance_level_price): split (default, adjusted for every split up to today), raw (as quoted on each row date) or, on a range, split_dividend (total return). One date takes split or raw, and filters compare on that basis."),
       ...storeParams,
       ...fetchAll,
@@ -264,7 +264,7 @@ export function createTickerDbServer(apiKey: string | (() => string), options: S
 
   titled(server.tool(
     "get_ohlcv",
-    "End-of-day OHLCV candles for one ticker, daily or weekly (weeks dated by Sunday). Paged: pass next_cursor back as cursor" + (direct ? "." : ", or use store_as with fetch_all for the whole range in one call."),
+    "End-of-day OHLCV candles for one ticker, daily or weekly (weeks dated by Sunday). open is null when the exchange held no opening auction or the price can't be confirmed; close is always there. Paged: pass next_cursor back as cursor" + (direct ? "." : ", or use store_as with fetch_all for the whole range in one call."),
     {
       ticker: z.string().describe("e.g. AAPL"),
       timeframe: tf,
